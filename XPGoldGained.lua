@@ -84,7 +84,7 @@ local function eventHandler(self, event, ...)
         end
     elseif event == "PLAYER_MONEY" then
         local msg = ...
-        print(event)
+        -- print(event)
         -- print("debug: " .. msg)
     end
 
