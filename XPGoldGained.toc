@@ -1,4 +1,4 @@
-## Interface: 99999 -> use /dump select(4, GetBuildInfo()) inGame to get that information
+## Interface: 11504
 ## Title: XPandGoldGained
 ## Notes: Display's the XP and Gold you gained.
 ## Author: Robin Erlacher
@@ -6,6 +6,7 @@
 ## RequiredDeps:
 ## X-Curse-Project-ID: 999999
 ## SavedVariables:
-## SavedVariablesPerCharacter:
+## SavedVariablesPerCharacter: XPGoldDB
 
 XPGoldGained.lua
+Settings.lua

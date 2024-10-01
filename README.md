@@ -14,3 +14,7 @@ This is my first World of Warcraft addon.
   - per hour
   - per hour this level
   - G/h since lvl 1 (eventually)
+
+
+# Notes
+use `/dump select(4, GetBuildInfo())` inGame to get the client information
