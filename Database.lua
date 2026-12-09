@@ -41,6 +41,18 @@ local function nonNegativeNumber(value)
     return 0
 end
 
+local function getStartingLevel()
+    if XPGoldGained.API
+        and type(XPGoldGained.API.GetUnitLevel) == "function"
+    then
+        local ok, level = pcall(XPGoldGained.API.GetUnitLevel)
+        if ok then
+            return tonumber(level) or 0
+        end
+    end
+    return 0
+end
+
 local function initializeDatabase()
     XPGoldDB = XPGoldDB or {}
     XPGoldDB.schemaVersion = DATABASE_VERSION
@@ -61,7 +73,7 @@ local function initializeDatabase()
             moneySpentCopper = 0,
             xp = 0,
             xpThisLevel = 0,
-            startingLevel = XPGoldGained.API and XPGoldGained.API.GetUnitLevel() or 0,
+            startingLevel = getStartingLevel(),
         },
         settings = {
             enableKillTracking = true,
@@ -110,7 +122,7 @@ local function initializeDatabase()
     XPGoldDB.session.xpThisLevel = nonNegativeNumber(XPGoldDB.session.xpThisLevel)
     XPGoldDB.session.startingLevel = nonNegativeNumber(XPGoldDB.session.startingLevel)
     if XPGoldDB.session.startingLevel == 0 then
-        XPGoldDB.session.startingLevel = XPGoldGained.API and XPGoldGained.API.GetUnitLevel() or 0
+        XPGoldDB.session.startingLevel = getStartingLevel()
     end
 
     if type(XPGoldDB.settings.enableXPTracking) ~= "boolean" then
@@ -168,7 +180,7 @@ local function resetSession()
         moneySpentCopper = 0,
         xp = 0,
         xpThisLevel = 0,
-        startingLevel = XPGoldGained.API and XPGoldGained.API.GetUnitLevel() or 0,
+        startingLevel = getStartingLevel(),
     }
 end
 
