@@ -110,25 +110,6 @@ end
 
 CreateSettingsCheckboxes()
 
-local settingsEventFrame = CreateFrame("Frame", "XPGSettingsEventListener", UIParent)
-if Addon.API and Addon.API.RegisterEvent then
-    Addon.API.RegisterEvent(settingsEventFrame, "PLAYER_LOGIN")
-else
-    pcall(settingsEventFrame.RegisterEvent, settingsEventFrame, "PLAYER_LOGIN")
-end
-settingsEventFrame:SetScript("OnEvent", function(_, event)
-    if event == "PLAYER_LOGIN" then
-        CreateSettingsCheckboxes()
-    end
-end)
-
-Addon.UI.SettingsFrame = settingsFrame
-
-settingsFrame:ApplyFrameStyle()
-
--- Settings are intentionally opened through slash commands only until
--- the custom client exposes a verified AddOn options API.
-
 local settingsRegistered = false
 
 local function RegisterSettingsPanel()
@@ -141,21 +122,29 @@ local function RegisterSettingsPanel()
     end
 end
 
--- Register immediately and again after login because different Forever builds
--- expose their options UI at slightly different startup stages.
+-- Register immediately and again through the central EventBus.
 RegisterSettingsPanel()
-pcall(function()
-    local eventFrame = CreateFrame("Frame", nil, UIParent)
-    if Addon.API and Addon.API.RegisterEvent then
-        Addon.API.RegisterEvent(eventFrame, "ADDON_LOADED")
-        Addon.API.RegisterEvent(eventFrame, "PLAYER_LOGIN")
-    else
-        pcall(eventFrame.RegisterEvent, eventFrame, "ADDON_LOADED")
-        pcall(eventFrame.RegisterEvent, eventFrame, "PLAYER_LOGIN")
-    end
-    eventFrame:SetScript("OnEvent", function(_, event, addonName)
-        if event == "PLAYER_LOGIN" or (event == "ADDON_LOADED" and addonName == "XPGoldGained") then
+
+if Addon.Events and Addon.Events.Register then
+    Addon.Events.Register("PLAYER_LOGIN", function()
+        CreateSettingsCheckboxes()
+        RegisterSettingsPanel()
+    end)
+
+    Addon.Events.Register("ADDON_LOADED", function(_, addonName)
+        if addonName == "XPGoldGained" then
             RegisterSettingsPanel()
         end
     end)
-end)
+else
+    local settingsEventFrame = CreateFrame("Frame", "XPGSettingsEventListener", UIParent)
+    pcall(settingsEventFrame.RegisterEvent, settingsEventFrame, "PLAYER_LOGIN")
+    settingsEventFrame:SetScript("OnEvent", function(_, event)
+        if event == "PLAYER_LOGIN" then
+            CreateSettingsCheckboxes()
+            RegisterSettingsPanel()
+        end
+    end)
+end
+
+Addon.UI.SettingsFrame = settingsFrame

@@ -234,16 +234,20 @@ Addon.Database = {
     ResetGoldSession = resetGoldSession,
 }
 
-local databaseFrame = CreateFrame("Frame")
-if XPGoldGained.API and XPGoldGained.API.RegisterEvent then
-    XPGoldGained.API.RegisterEvent(databaseFrame, "ADDON_LOADED")
+if XPGoldGained.Events and XPGoldGained.Events.Register then
+    XPGoldGained.Events.Register("ADDON_LOADED", function(_, addonName)
+        if addonName == ADDON_NAME then
+            initializeDatabase()
+        end
+    end)
 else
+    local databaseFrame = CreateFrame("Frame")
     pcall(databaseFrame.RegisterEvent, databaseFrame, "ADDON_LOADED")
+    databaseFrame:SetScript("OnEvent", function(_, event, addonName)
+        if event == "ADDON_LOADED" and addonName == ADDON_NAME then
+            initializeDatabase()
+        end
+    end)
 end
-databaseFrame:SetScript("OnEvent", function(_, event, addonName)
-    if event == "ADDON_LOADED" and addonName == ADDON_NAME then
-        initializeDatabase()
-    end
-end)
 
 initializeDatabase()

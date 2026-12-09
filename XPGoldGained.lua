@@ -48,9 +48,7 @@ function Addon.ResetSession()
     print("XP and Gold Gained: session data reset")
 end
 
-local eventListenerFrame = CreateFrame("Frame", "XGGEventListenerFrame", UIParent)
-
-local function eventHandler(_, event, ...)
+local function eventHandler(event, ...)
     if event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
         local addonName, blockedAction = ...
         print((addonName or "XPGoldGained") .. " blocked action: " .. tostring(blockedAction or "unknown"))
@@ -121,7 +119,6 @@ local function eventHandler(_, event, ...)
     Addon.RefreshAll()
 end
 
-eventListenerFrame:SetScript("OnEvent", eventHandler)
 for _, eventName in ipairs({
     "PLAYER_LOGIN",
     "PLAYER_ENTERING_WORLD",
@@ -131,10 +128,8 @@ for _, eventName in ipairs({
     "PLAYER_LEVEL_UP",
     "TIME_PLAYED_MSG",
 }) do
-    if Addon.API and Addon.API.RegisterEvent then
-        Addon.API.RegisterEvent(eventListenerFrame, eventName)
-    else
-        pcall(eventListenerFrame.RegisterEvent, eventListenerFrame, eventName)
+    if Addon.Events and Addon.Events.Register then
+        Addon.Events.Register(eventName, eventHandler)
     end
 end
 
