@@ -1,17 +1,10 @@
 local Addon = XPGoldGained
 
-local goldFrame = CreateFrame("Frame", "XPGoldGainedGoldFrame", UIParent, "BasicFrameTemplateWithInset")
-goldFrame:SetSize(500, 220)
+local goldFrame = Addon.UI.CreatePanel("XPGoldGainedGoldFrame", 500, 220, nil, false)
 goldFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
 if not Addon.UI.RestoreFramePosition("gold", goldFrame) then
     Addon.UI.RestoreFramePosition("main", goldFrame)
 end
-table.insert(UISpecialFrames, "XPGoldGainedGoldFrame")
-
-goldFrame.TitleBg:SetHeight(30)
-goldFrame.title = goldFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-goldFrame.title:SetPoint("TOPLEFT", goldFrame.TitleBg, "TOPLEFT", 5, -3)
-goldFrame.title:SetText("Gold Gained")
 
 goldFrame:EnableMouse(true)
 goldFrame:SetMovable(true)
@@ -37,6 +30,8 @@ function Addon.UI.ApplyGoldFrameSettings()
     fontSize = math.max(8, math.min(20, tonumber(fontSize) or 12))
 
     goldFrame:SetSize(width, height)
+    local transparency = XPGoldDB.settings.goldFrameTransparency or 40
+    goldFrame:SetBackgroundAlpha((100 - transparency) / 100)
     Addon.UI.ApplyFontSize(goldFrame, fontSize)
 
     if Addon.UI.RefreshGoldFrame then
@@ -80,15 +75,21 @@ goldFrame:SetScript("OnHide", function()
     PlaySound(808)
 end)
 
-goldFrame.resetButton = CreateFrame("Button", nil, goldFrame, "UIPanelButtonTemplate")
+goldFrame.resetButton = CreateFrame("Button", nil, goldFrame)
 goldFrame.resetButton:SetSize(100, 24)
 goldFrame.resetButton:SetPoint("BOTTOMRIGHT", goldFrame, "BOTTOMRIGHT", -12, 12)
-goldFrame.resetButton:SetText("Reset Session")
 goldFrame.resetButton:SetScript("OnClick", function()
     if Addon.ResetSession then
         Addon.ResetSession()
     end
 end)
+
+goldFrame.resetButton.background = goldFrame.resetButton:CreateTexture(nil, "BACKGROUND")
+goldFrame.resetButton.background:SetAllPoints()
+goldFrame.resetButton.background:SetColorTexture(0.20, 0.20, 0.24, 1)
+goldFrame.resetButton.text = goldFrame.resetButton:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+goldFrame.resetButton.text:SetPoint("CENTER")
+goldFrame.resetButton.text:SetText("Reset Session")
 
 SLASH_XPANDGOLDGAIN1 = "/xpgold"
 SlashCmdList["XPANDGOLDGAIN"] = function(message)
@@ -123,3 +124,5 @@ else
 end
 Addon.UI.ApplyGoldFrameSettings()
 Addon.UI.RefreshGoldFrame()
+
+table.insert(UISpecialFrames, "XPGoldGainedGoldFrame")

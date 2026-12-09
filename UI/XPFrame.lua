@@ -1,21 +1,12 @@
 local Addon = XPGoldGained
 
-local xpFrame = CreateFrame("Frame", "XPGoldGainedXPFrame", UIParent, "BasicFrameTemplateWithInset")
-xpFrame:SetSize(420, 120)
+local xpFrame = Addon.UI.CreatePanel("XPGoldGainedXPFrame", 420, 120, nil, false)
 xpFrame:SetPoint("CENTER", UIParent, "CENTER", 300, 0)
 Addon.UI.RestoreFramePosition("xp", xpFrame)
 xpFrame:EnableMouse(true)
 xpFrame:SetMovable(true)
 xpFrame:RegisterForDrag("LeftButton")
 table.insert(UISpecialFrames, "XPGoldGainedXPFrame")
-
-xpFrame.TitleBg:SetHeight(30)
-xpFrame.title = xpFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-xpFrame.title:SetPoint("TOPLEFT", xpFrame.TitleBg, "TOPLEFT", 5, -3)
-xpFrame.title:SetText("XP Progress")
-
-xpFrame.levelText = xpFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-xpFrame.levelText:SetPoint("TOP", xpFrame, "TOP", 0, -35)
 
 xpFrame:SetScript("OnDragStart", function(self)
     self:StartMoving()
@@ -60,6 +51,8 @@ function Addon.UI.ApplyXPFrameSettings()
     fontSize = math.max(8, math.min(20, tonumber(fontSize) or 12))
 
     xpFrame:SetSize(width, height)
+    local transparency = XPGoldDB.settings.xpFrameTransparency or 40
+    xpFrame:SetBackgroundAlpha((100 - transparency) / 100)
     xpFrame.xpBar:SetSize(width - 30, 30)
     Addon.UI.ApplyFontSize(xpFrame, fontSize)
     Addon.UI.ApplyFontSize(xpFrame.xpBar, fontSize)

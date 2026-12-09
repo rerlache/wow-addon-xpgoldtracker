@@ -28,14 +28,9 @@ local settings = {
     }
 }
 
-local settingsFrame = CreateFrame("Frame", "XPGoldGainedSettingsFrame", UIParent, "BasicFrameTemplateWithInset")
-settingsFrame:SetSize(520, 570)
+local settingsFrame = Addon.UI.CreatePanel("XPGoldGainedSettingsFrame", 520, 620, "XP and Gold Gained Settings")
 settingsFrame:SetPoint("CENTER")
 Addon.UI.RestoreFramePosition("settings", settingsFrame)
-settingsFrame.TitleBg:SetHeight(30)
-settingsFrame.title = settingsFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-settingsFrame.title:SetPoint("CENTER", settingsFrame.TitleBg, "CENTER", 0, 7)
-settingsFrame.title:SetText("XP and Gold Gained Settings")
 settingsFrame:Hide()
 settingsFrame:EnableMouse(true)
 settingsFrame:SetMovable(true)
@@ -72,19 +67,29 @@ Addon.UI.CreateFontSizeDropdown(settingsFrame, "Font Size", "xpFontSize", -320, 
         Addon.UI.ApplyXPFrameSettings()
     end
 end)
+Addon.UI.CreateSlider(settingsFrame, "XP Frame Transparency", "xpFrameTransparency", 0, 100, 1, -370, function()
+    if Addon.UI.ApplyXPFrameSettings then
+        Addon.UI.ApplyXPFrameSettings()
+    end
+end)
 
-CreateSectionHeader("Gold Frame", -370)
-Addon.UI.CreateSlider(settingsFrame, "Width", "goldFrameWidth", 300, 700, 10, -410, function()
+CreateSectionHeader("Gold Frame", -450)
+Addon.UI.CreateSlider(settingsFrame, "Width", "goldFrameWidth", 300, 700, 10, -490, function()
     if Addon.UI.ApplyGoldFrameSettings then
         Addon.UI.ApplyGoldFrameSettings()
     end
 end)
-Addon.UI.CreateSlider(settingsFrame, "Height", "goldFrameHeight", 160, 400, 10, -460, function()
+Addon.UI.CreateSlider(settingsFrame, "Height", "goldFrameHeight", 160, 400, 10, -540, function()
     if Addon.UI.ApplyGoldFrameSettings then
         Addon.UI.ApplyGoldFrameSettings()
     end
 end)
-Addon.UI.CreateFontSizeDropdown(settingsFrame, "Font Size", "goldFontSize", -510, function()
+Addon.UI.CreateFontSizeDropdown(settingsFrame, "Font Size", "goldFontSize", -590, function()
+    if Addon.UI.ApplyGoldFrameSettings then
+        Addon.UI.ApplyGoldFrameSettings()
+    end
+end)
+Addon.UI.CreateSlider(settingsFrame, "Gold Frame Transparency", "goldFrameTransparency", 0, 100, 1, -610, function()
     if Addon.UI.ApplyGoldFrameSettings then
         Addon.UI.ApplyGoldFrameSettings()
     end

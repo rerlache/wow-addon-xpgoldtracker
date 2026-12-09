@@ -111,6 +111,10 @@ local function initializeDatabase()
             goldFrameWidth = 500,
             goldFrameHeight = 220,
             goldFontSize = 12,
+            xpFrameOpacity = 60,
+            goldFrameOpacity = 60,
+            xpFrameTransparency = 40,
+            goldFrameTransparency = 40,
         },
         framePositions = {
             gold = nil,
@@ -161,9 +165,11 @@ local function initializeDatabase()
         xpFrameWidth = 420,
         xpFrameHeight = 120,
         xpFontSize = 12,
+        xpFrameTransparency = 40,
         goldFrameWidth = 500,
         goldFrameHeight = 220,
         goldFontSize = 12,
+        goldFrameTransparency = 40,
     }
 
     for key, defaultValue in pairs(frameSettingDefaults) do
@@ -172,6 +178,10 @@ local function initializeDatabase()
             XPGoldDB.settings[key] = defaultValue
         else
             XPGoldDB.settings[key] = math.floor(value)
+        end
+
+        if key:match("Transparency") then
+            XPGoldDB.settings[key] = math.max(0, math.min(100, XPGoldDB.settings[key]))
         end
     end
 end

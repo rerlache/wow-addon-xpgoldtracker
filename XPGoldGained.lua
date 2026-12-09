@@ -89,6 +89,12 @@ end
 local eventListenerFrame = CreateFrame("Frame", "XGGEventListenerFrame", UIParent)
 
 local function eventHandler(_, event, ...)
+    if event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
+        local addonName, blockedAction = ...
+        print((addonName or "XPGoldGained") .. " blocked action: " .. tostring(blockedAction or "unknown"))
+        return
+    end
+
     if event == "TIME_PLAYED_MSG" then
         local totalTime, levelTime = ...
         Addon.PlayedTime.totalBase = tonumber(totalTime) or 0
@@ -159,3 +165,5 @@ eventListenerFrame:RegisterEvent("PLAYER_MONEY")
 eventListenerFrame:RegisterEvent("PLAYER_XP_UPDATE")
 eventListenerFrame:RegisterEvent("PLAYER_LEVEL_UP")
 eventListenerFrame:RegisterEvent("TIME_PLAYED_MSG")
+eventListenerFrame:RegisterEvent("ADDON_ACTION_BLOCKED")
+eventListenerFrame:RegisterEvent("ADDON_ACTION_FORBIDDEN")

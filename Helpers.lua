@@ -99,16 +99,26 @@ function Addon.UI.CreateFontString(parent, relativeTo, offsetY)
 end
 
 function Addon.UI.CreateCheckbox(parent, index, setting)
-    local checkbox = CreateFrame(
-        "CheckButton",
-        "XPGCheckboxID" .. index,
-        parent,
-        "UICheckButtonTemplate"
-    )
+    local checkbox = CreateFrame("CheckButton", "XPGCheckboxID" .. index, parent)
+    checkbox:SetSize(16, 16)
 
+    checkbox.border = checkbox:CreateTexture(nil, "BACKGROUND")
+    checkbox.border:SetAllPoints()
+    checkbox.border:SetColorTexture(0.65, 0.65, 0.65, 1)
+
+    checkbox.checkedTexture = checkbox:CreateTexture(nil, "ARTWORK")
+    checkbox.checkedTexture:SetPoint("TOPLEFT", 3, -3)
+    checkbox.checkedTexture:SetPoint("BOTTOMRIGHT", -3, 3)
+    checkbox.checkedTexture:SetColorTexture(0.25, 0.75, 1.0, 1)
+
+    checkbox.Text = checkbox:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    checkbox.Text:SetPoint("LEFT", checkbox, "RIGHT", 6, 0)
     checkbox.Text:SetText(setting.settingText)
-    checkbox:SetPoint("TOPLEFT", parent, "TOPLEFT", 10, -30 + (index * -30))
-    checkbox:SetChecked(Addon.Database.GetSetting(setting.settingsKey))
+    checkbox:SetPoint("TOPLEFT", parent, "TOPLEFT", 15, -35 - (index * 30))
+
+    local enabled = Addon.Database.GetSetting(setting.settingsKey)
+    checkbox:SetChecked(enabled)
+    checkbox.checkedTexture:SetShown(enabled)
 
     checkbox:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -119,6 +129,7 @@ function Addon.UI.CreateCheckbox(parent, index, setting)
     end)
     checkbox:SetScript("OnClick", function(self)
         local enabled = self:GetChecked()
+        self.checkedTexture:SetShown(enabled)
         Addon.Database.SetSetting(setting.settingsKey, enabled)
 
         if setting.settingsKey == "showXPFrame" then
@@ -209,7 +220,7 @@ function Addon.UI.ApplyFontSize(frame, fontSize)
 end
 
 function Addon.UI.CreateSlider(parent, label, key, minimum, maximum, step, yOffset, onChanged)
-    local slider = CreateFrame("Slider", nil, parent, "OptionsSliderTemplate")
+    local slider = CreateFrame("Slider", nil, parent)
     slider:SetSize(180, 16)
     slider:SetPoint("TOPLEFT", parent, "TOPLEFT", 200, yOffset)
     slider:SetMinMaxValues(minimum, maximum)
@@ -233,11 +244,16 @@ function Addon.UI.CreateSlider(parent, label, key, minimum, maximum, step, yOffs
         slider.High:SetText(tostring(maximum))
     end
 
-    slider.EditBox = CreateFrame("EditBox", nil, slider, "InputBoxTemplate")
+    slider.EditBox = CreateFrame("EditBox", nil, slider)
     slider.EditBox:SetSize(55, 20)
     slider.EditBox:SetPoint("LEFT", slider, "RIGHT", 10, 0)
     slider.EditBox:SetAutoFocus(false)
     slider.EditBox:SetNumeric(true)
+    slider.EditBox:SetFontObject("GameFontHighlight")
+
+    slider.EditBox.background = slider.EditBox:CreateTexture(nil, "BACKGROUND")
+    slider.EditBox.background:SetAllPoints()
+    slider.EditBox.background:SetColorTexture(0.12, 0.12, 0.12, 1)
 
     local updating = false
 
@@ -271,39 +287,114 @@ function Addon.UI.CreateSlider(parent, label, key, minimum, maximum, step, yOffs
         end
     end)
 
+    slider.track = slider:CreateTexture(nil, "BACKGROUND")
+    slider.track:SetPoint("LEFT", 0, 0)
+    slider.track:SetPoint("RIGHT", 0, 0)
+    slider.track:SetHeight(4)
+    slider.track:SetColorTexture(0.35, 0.35, 0.35, 1)
+
+    if slider.SetThumbTexture then
+        slider:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
+    end
+
     return slider
 end
 
 function Addon.UI.CreateFontSizeDropdown(parent, label, key, yOffset, onChanged)
-    local dropdown = CreateFrame("Frame", nil, parent, "UIDropDownMenuTemplate")
+    local fontSizes = { 8, 10, 11, 12, 14, 16, 18, 20 }
+
+    local dropdown = CreateFrame("Button", nil, parent)
+    dropdown:SetSize(100, 24)
     dropdown:SetPoint("TOPLEFT", parent, "TOPLEFT", 200, yOffset)
+
+    dropdown.background = dropdown:CreateTexture(nil, "BACKGROUND")
+    dropdown.background:SetAllPoints()
+    dropdown.background:SetColorTexture(0.18, 0.18, 0.20, 1)
+
+    dropdown.text = dropdown:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    dropdown.text:SetPoint("CENTER")
 
     dropdown.Label = dropdown:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     dropdown.Label:SetPoint("RIGHT", dropdown, "LEFT", -10, 0)
     dropdown.Label:SetText(label)
 
-    local fontSizes = { 8, 10, 11, 12, 14, 16, 18, 20 }
+    local current = tonumber(Addon.Database.GetSetting(key)) or 12
 
-    UIDropDownMenu_Initialize(dropdown, function()
-        for _, fontSize in ipairs(fontSizes) do
-            local info = UIDropDownMenu_CreateInfo()
-            info.text = tostring(fontSize) .. " px"
-            info.value = fontSize
-            info.checked = tonumber(Addon.Database.GetSetting(key)) == fontSize
-            info.func = function()
-                Addon.Database.SetSetting(key, fontSize)
-                UIDropDownMenu_SetText(dropdown, tostring(fontSize) .. " px")
-                if onChanged then
-                    onChanged(fontSize)
-                end
+    local function updateText()
+        dropdown.text:SetText(tostring(current) .. " px")
+    end
+
+    updateText()
+
+    dropdown:SetScript("OnClick", function()
+        local index = 1
+        for i, value in ipairs(fontSizes) do
+            if value == current then
+                index = i
+                break
             end
-            UIDropDownMenu_AddButton(info)
+        end
+
+        index = (index % #fontSizes) + 1
+        current = fontSizes[index]
+        Addon.Database.SetSetting(key, current)
+        updateText()
+
+        if onChanged then
+            onChanged(current)
         end
     end)
 
-    local current = tonumber(Addon.Database.GetSetting(key)) or 12
-    UIDropDownMenu_SetWidth(dropdown, 100)
-    UIDropDownMenu_SetText(dropdown, tostring(current) .. " px")
-
     return dropdown
+end
+
+function Addon.UI.CreatePanel(frameName, width, height, titleText, showTitleBar)
+    local frame = CreateFrame("Frame", frameName, UIParent)
+    frame:SetSize(width, height)
+    frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+
+    frame.background = frame:CreateTexture(nil, "BACKGROUND")
+    frame.background:SetAllPoints()
+    frame.background:SetColorTexture(0.08, 0.08, 0.10, 0.96)
+
+    frame.showTitleBar = showTitleBar ~= false
+
+    frame.borderTop = frame:CreateTexture(nil, "BORDER")
+    frame.borderTop:SetPoint("TOPLEFT", 0, 0)
+    frame.borderTop:SetPoint("TOPRIGHT", 0, 0)
+    frame.borderTop:SetHeight(30)
+    frame.borderTop:SetColorTexture(0.16, 0.16, 0.20, 1)
+
+    frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    frame.title:SetPoint("TOPLEFT", frame, "TOPLEFT", 10, -8)
+    frame.title:SetText(titleText or "")
+
+    frame.closeButton = CreateFrame("Button", nil, frame)
+    frame.closeButton:SetSize(22, 22)
+    frame.closeButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -4, -4)
+
+    frame.closeButton.background = frame.closeButton:CreateTexture(nil, "BACKGROUND")
+    frame.closeButton.background:SetAllPoints()
+    frame.closeButton.background:SetColorTexture(0.24, 0.24, 0.28, 1)
+
+    frame.closeButton.text = frame.closeButton:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    frame.closeButton.text:SetPoint("CENTER")
+    frame.closeButton.text:SetText("X")
+
+    frame.closeButton:SetScript("OnClick", function()
+        frame:Hide()
+    end)
+
+    if not frame.showTitleBar then
+        frame.borderTop:Hide()
+        frame.title:Hide()
+        frame.closeButton:Hide()
+    end
+
+    function frame:SetBackgroundAlpha(alpha)
+        alpha = math.max(0, math.min(1, tonumber(alpha) or 0.6))
+        frame.background:SetAlpha(alpha)
+    end
+
+    return frame
 end
