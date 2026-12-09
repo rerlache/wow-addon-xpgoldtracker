@@ -14,6 +14,7 @@ Formatting.lua
 Events.lua
 Database.lua
 Helpers.lua
+UI/Controls.lua
 Tracking.lua
 SlashCommands.lua
 XPGoldGained.lua
