@@ -92,6 +92,7 @@ local function initializeDatabase()
         },
         session = {
             startedAt = time(),
+            goldStartedAt = time(),
             kills = 0,
             moneyCopper = 0,
             moneySpentCopper = 0,
@@ -109,7 +110,7 @@ local function initializeDatabase()
             xpFrameHeight = 120,
             xpFontSize = 12,
             goldFrameWidth = 500,
-            goldFrameHeight = 220,
+            goldFrameHeight = 260,
             goldFontSize = 12,
             xpFrameOpacity = 60,
             goldFrameOpacity = 60,
@@ -141,6 +142,10 @@ local function initializeDatabase()
     if XPGoldDB.session.startedAt == 0 then
         XPGoldDB.session.startedAt = time()
     end
+    XPGoldDB.session.goldStartedAt = legacyNumber(XPGoldDB.session.goldStartedAt)
+    if XPGoldDB.session.goldStartedAt == 0 then
+        XPGoldDB.session.goldStartedAt = time()
+    end
     XPGoldDB.session.kills = legacyNumber(XPGoldDB.session.kills)
     XPGoldDB.session.moneyCopper = legacyNumber(XPGoldDB.session.moneyCopper)
     XPGoldDB.session.moneySpentCopper = legacyNumber(XPGoldDB.session.moneySpentCopper)
@@ -167,7 +172,7 @@ local function initializeDatabase()
         xpFontSize = 12,
         xpFrameTransparency = 40,
         goldFrameWidth = 500,
-        goldFrameHeight = 220,
+        goldFrameHeight = 260,
         goldFontSize = 12,
         goldFrameTransparency = 40,
     }
@@ -200,6 +205,7 @@ local function resetSession()
     initializeDatabase()
     XPGoldDB.session = {
         startedAt = time(),
+        goldStartedAt = time(),
         kills = 0,
         moneyCopper = 0,
         moneySpentCopper = 0,
@@ -209,12 +215,20 @@ local function resetSession()
     }
 end
 
+local function resetGoldSession()
+    initializeDatabase()
+    XPGoldDB.session.moneyCopper = 0
+    XPGoldDB.session.moneySpentCopper = 0
+    XPGoldDB.session.goldStartedAt = time()
+end
+
 Addon.Database = {
     Version = DATABASE_VERSION,
     Initialize = initializeDatabase,
     GetSetting = getSetting,
     SetSetting = setSetting,
     ResetSession = resetSession,
+    ResetGoldSession = resetGoldSession,
 }
 
 local databaseFrame = CreateFrame("Frame")

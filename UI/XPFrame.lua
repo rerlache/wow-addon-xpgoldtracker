@@ -115,18 +115,6 @@ xpFrame:SetScript("OnUpdate", function(_, elapsed)
     end
 end)
 
-SLASH_XGGXP1 = "/xpxp"
-SLASH_XGGXP2 = "/xggxp"
-SlashCmdList["XGGXP"] = function()
-    if xpFrame:IsShown() then
-        xpFrame:Hide()
-        Addon.Database.SetSetting("showXPFrame", false)
-    else
-        xpFrame:Show()
-        Addon.Database.SetSetting("showXPFrame", true)
-    end
-end
-
 if Addon.Database.GetSetting("showXPFrame") then
     xpFrame:Show()
 else

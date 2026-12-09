@@ -1,6 +1,6 @@
 local Addon = XPGoldGained
 
-local goldFrame = Addon.UI.CreatePanel("XPGoldGainedGoldFrame", 500, 220, nil, false)
+local goldFrame = Addon.UI.CreatePanel("XPGoldGainedGoldFrame", 500, 260, nil, false)
 goldFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
 if not Addon.UI.RestoreFramePosition("gold", goldFrame) then
     Addon.UI.RestoreFramePosition("main", goldFrame)
@@ -19,14 +19,15 @@ goldFrame.lifetimeMoneyGained = Addon.UI.CreateFontString(goldFrame, goldFrame.s
 goldFrame.lifetimeMoneySpent = Addon.UI.CreateFontString(goldFrame, goldFrame.lifetimeMoneyGained)
 goldFrame.totalPlayed = Addon.UI.CreateFontString(goldFrame, goldFrame.lifetimeMoneySpent)
 goldFrame.levelPlayed = Addon.UI.CreateFontString(goldFrame, goldFrame.totalPlayed)
+goldFrame.goldPerHour = Addon.UI.CreateFontString(goldFrame, goldFrame.levelPlayed)
 
 function Addon.UI.ApplyGoldFrameSettings()
     local width = XPGoldDB.settings.goldFrameWidth or 500
-    local height = XPGoldDB.settings.goldFrameHeight or 220
+    local height = XPGoldDB.settings.goldFrameHeight or 260
     local fontSize = XPGoldDB.settings.goldFontSize or 12
 
     width = math.max(300, math.min(700, tonumber(width) or 500))
-    height = math.max(160, math.min(400, tonumber(height) or 220))
+    height = math.max(160, math.min(400, tonumber(height) or 260))
     fontSize = math.max(8, math.min(20, tonumber(fontSize) or 12))
 
     goldFrame:SetSize(width, height)
@@ -79,8 +80,8 @@ goldFrame.resetButton = CreateFrame("Button", nil, goldFrame)
 goldFrame.resetButton:SetSize(100, 24)
 goldFrame.resetButton:SetPoint("BOTTOMRIGHT", goldFrame, "BOTTOMRIGHT", -12, 12)
 goldFrame.resetButton:SetScript("OnClick", function()
-    if Addon.ResetSession then
-        Addon.ResetSession()
+    if Addon.ResetGoldSession then
+        Addon.ResetGoldSession()
     end
 end)
 
@@ -89,23 +90,7 @@ goldFrame.resetButton.background:SetAllPoints()
 goldFrame.resetButton.background:SetColorTexture(0.20, 0.20, 0.24, 1)
 goldFrame.resetButton.text = goldFrame.resetButton:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 goldFrame.resetButton.text:SetPoint("CENTER")
-goldFrame.resetButton.text:SetText("Reset Session")
-
-SLASH_XPANDGOLDGAIN1 = "/xpgold"
-SlashCmdList["XPANDGOLDGAIN"] = function(message)
-    local command = string.lower(tostring(message or "")):match("^%s*(.-)%s*$")
-    if command == "reset" then
-        if Addon.ResetSession then
-            Addon.ResetSession()
-        end
-    elseif goldFrame:IsShown() then
-        goldFrame:Hide()
-        Addon.Database.SetSetting("showGoldFrame", false)
-    else
-        goldFrame:Show()
-        Addon.Database.SetSetting("showGoldFrame", true)
-    end
-end
+goldFrame.resetButton.text:SetText("Reset Gold")
 
 local durationUpdateElapsed = 0
 goldFrame:SetScript("OnUpdate", function(_, elapsed)

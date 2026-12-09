@@ -71,6 +71,16 @@ local function trackXPGained()
     lastPlayerLevel = currentLevel
 end
 
+function Addon.ResetGoldSession()
+    Addon.Database.ResetGoldSession()
+
+    if Addon.UI.RefreshGoldFrame then
+        Addon.UI.RefreshGoldFrame()
+    end
+
+    print("XP and Gold Gained: gold session data reset")
+end
+
 function Addon.ResetSession()
     Addon.Database.ResetSession()
     setMoneyBaseline()
@@ -167,3 +177,98 @@ eventListenerFrame:RegisterEvent("PLAYER_LEVEL_UP")
 eventListenerFrame:RegisterEvent("TIME_PLAYED_MSG")
 eventListenerFrame:RegisterEvent("ADDON_ACTION_BLOCKED")
 eventListenerFrame:RegisterEvent("ADDON_ACTION_FORBIDDEN")
+
+SLASH_XGGMAIN1 = "/xgg"
+SLASH_XGGSETTINGS1 = "/xgo"
+SLASH_XGGSETTINGS2 = "/xggs"
+SLASH_XGGXP1 = "/xpxp"
+SLASH_XGGXP2 = "/xggxp"
+SLASH_XPGOLD1 = "/xpgold"
+
+SlashCmdList["XGGMAIN"] = function(message)
+    local command = string.lower(tostring(message or "")):match("^%s*(.-)%s*$")
+
+    if command == "" then
+        if Addon.UI.SettingsFrame then
+            if Addon.UI.SettingsFrame:IsShown() then
+                Addon.UI.SettingsFrame:Hide()
+            else
+                Addon.UI.SettingsFrame:Show()
+            end
+        end
+    elseif command == "xp" then
+        local xpFrame = Addon.UI.XPFrame
+        if xpFrame then
+            if xpFrame:IsShown() then
+                xpFrame:Hide()
+                Addon.Database.SetSetting("showXPFrame", false)
+            else
+                xpFrame:Show()
+                Addon.Database.SetSetting("showXPFrame", true)
+            end
+        end
+    elseif command == "gold" then
+        local goldFrame = Addon.UI.GoldFrame
+        if goldFrame then
+            if goldFrame:IsShown() then
+                goldFrame:Hide()
+                Addon.Database.SetSetting("showGoldFrame", false)
+            else
+                goldFrame:Show()
+                Addon.Database.SetSetting("showGoldFrame", true)
+            end
+        end
+    elseif command == "?" or command == "help" then
+        print("XP and Gold Gained slash commands:")
+        print("  /xgg - show or hide the settings frame")
+        print("  /xgg xp - show or hide the XP progress frame")
+        print("  /xgg gold - show or hide the Gold frame")
+        print("  /xgg ? - display this help")
+        print("  /xpgold - show or hide the Gold frame")
+        print("  /xpgold reset - reset Gold session data")
+    else
+        print("Unknown /xgg command. Use /xgg ? for help.")
+    end
+end
+
+SlashCmdList["XGGSETTINGS"] = function()
+    if Addon.UI.SettingsFrame then
+        if Addon.UI.SettingsFrame:IsShown() then
+            Addon.UI.SettingsFrame:Hide()
+        else
+            Addon.UI.SettingsFrame:Show()
+        end
+    end
+end
+
+SlashCmdList["XGGXP"] = function()
+    local xpFrame = Addon.UI.XPFrame
+    if xpFrame then
+        if xpFrame:IsShown() then
+            xpFrame:Hide()
+            Addon.Database.SetSetting("showXPFrame", false)
+        else
+            xpFrame:Show()
+            Addon.Database.SetSetting("showXPFrame", true)
+        end
+    end
+end
+
+SlashCmdList["XPGOLD"] = function(message)
+    local command = string.lower(tostring(message or "")):match("^%s*(.-)%s*$")
+    local goldFrame = Addon.UI.GoldFrame
+
+    if command == "reset" then
+        if Addon.ResetGoldSession then
+            Addon.ResetGoldSession()
+        end
+    elseif goldFrame then
+        if goldFrame:IsShown() then
+            goldFrame:Hide()
+            Addon.Database.SetSetting("showGoldFrame", false)
+        else
+            goldFrame:Show()
+            Addon.Database.SetSetting("showGoldFrame", true)
+        end
+    end
+end
