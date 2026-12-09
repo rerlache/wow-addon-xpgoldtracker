@@ -80,11 +80,11 @@ function Addon.UI.RefreshXPFrame()
     end
 
     local elapsed = time() - (XPGoldDB.session.startedAt or time())
-    xpFrame.levelText:SetText(tostring(UnitLevel and UnitLevel("player") or 0))
+    xpFrame.levelText:SetText(tostring(Addon.API and Addon.API.GetUnitLevel() or 0))
     xpFrame.durationText:SetText("Session Duration: " .. Addon.Formatting.Duration(elapsed))
 
-    local currentXP = UnitXP and UnitXP("player") or 0
-    local requiredXP = UnitXPMax and UnitXPMax("player") or 0
+    local currentXP = Addon.API and Addon.API.GetUnitXP() or 0
+    local requiredXP = Addon.API and Addon.API.GetUnitXPMax() or 0
 
     if requiredXP and requiredXP > 0 then
         local xpRemaining = math.max(0, requiredXP - currentXP)
@@ -128,7 +128,7 @@ else
     xpFrame:Hide()
 end
 
-xpFrame:ApplyFrameStyle(XPGoldDB.settings.frameStyle or "Modern")
+xpFrame:ApplyFrameStyle()
 Addon.UI.XPFrame = xpFrame
 Addon.UI.ApplyXPFrameSettings()
 Addon.UI.RefreshXPFrame()

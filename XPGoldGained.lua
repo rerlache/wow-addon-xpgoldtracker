@@ -97,11 +97,8 @@ local lastPlayerXPMax
 local lastPlayerLevel
 
 local function getMoneySafe()
-    if GetMoney then
-        local ok, value = pcall(GetMoney)
-        if ok then
-            return tonumber(value) or 0
-        end
+    if Addon.API and Addon.API.GetMoney then
+        return Addon.API.GetMoney()
     end
     return 0
 end
@@ -111,6 +108,12 @@ local function setMoneyBaseline()
 end
 
 local function setXPBaseline()
+    if Addon.API then
+        lastPlayerXP = Addon.API.GetUnitXP()
+        lastPlayerXPMax = Addon.API.GetUnitXPMax()
+        lastPlayerLevel = Addon.API.GetUnitLevel()
+        return
+    end
     lastPlayerXP = UnitXP and UnitXP("player") or 0
     lastPlayerXPMax = UnitXPMax and UnitXPMax("player") or 0
     lastPlayerLevel = UnitLevel and UnitLevel("player") or 0
@@ -140,9 +143,9 @@ local function trackXPGained()
         return
     end
 
-    local currentXP = UnitXP and UnitXP("player") or 0
-    local currentXPMax = UnitXPMax and UnitXPMax("player") or 0
-    local currentLevel = UnitLevel and UnitLevel("player") or 0
+    local currentXP = Addon.API and Addon.API.GetUnitXP() or (UnitXP and UnitXP("player") or 0)
+    local currentXPMax = Addon.API and Addon.API.GetUnitXPMax() or (UnitXPMax and UnitXPMax("player") or 0)
+    local currentLevel = Addon.API and Addon.API.GetUnitLevel() or (UnitLevel and UnitLevel("player") or 0)
     local gainedXP = 0
     local leveledUp = lastPlayerLevel and currentLevel > lastPlayerLevel or false
 
@@ -206,7 +209,9 @@ local function eventHandler(_, event, ...)
         Addon.Database.ResetSession()
         setMoneyBaseline()
         setXPBaseline()
-        pcall(RequestTimePlayed)
+        if Addon.API and Addon.API.RequestPlayedTime then
+            Addon.API.RequestPlayedTime()
+        end
     elseif event == "PLAYER_ENTERING_WORLD" then
         setMoneyBaseline()
         setXPBaseline()
@@ -227,7 +232,9 @@ local function eventHandler(_, event, ...)
     elseif event == "PLAYER_LEVEL_UP" then
         XPGoldDB.session.xpThisLevel = 0
         setXPBaseline()
-        pcall(RequestTimePlayed)
+        if Addon.API and Addon.API.RequestPlayedTime then
+            Addon.API.RequestPlayedTime()
+        end
     elseif event == "COMBAT_LOG_EVENT_UNFILTERED" then
         local eventType
         local sourceGUID
@@ -269,7 +276,11 @@ for _, eventName in ipairs({
     "PLAYER_LEVEL_UP",
     "TIME_PLAYED_MSG",
 }) do
-    pcall(eventListenerFrame.RegisterEvent, eventListenerFrame, eventName)
+    if Addon.API and Addon.API.RegisterEvent then
+        Addon.API.RegisterEvent(eventListenerFrame, eventName)
+    else
+        pcall(eventListenerFrame.RegisterEvent, eventListenerFrame, eventName)
+    end
 end
 
 print("XP and Gold Gained loaded. Use /xgg ? for commands.")

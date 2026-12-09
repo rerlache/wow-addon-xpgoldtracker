@@ -6,7 +6,7 @@ if not Addon.UI.RestoreFramePosition("gold", goldFrame) then
     Addon.UI.RestoreFramePosition("main", goldFrame)
 end
 
-goldFrame:ApplyFrameStyle(XPGoldDB.settings.frameStyle or "Modern")
+goldFrame:ApplyFrameStyle()
 
 goldFrame:EnableMouse(true)
 goldFrame:SetMovable(true)
@@ -16,7 +16,7 @@ goldFrame:SetClampedToScreen(true)
 goldFrame.playerName = goldFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 goldFrame.playerName:SetPoint("TOPLEFT", goldFrame, "TOPLEFT", 15, -35)
 local playerName = UnitName and UnitName("player") or "Unknown"
-local playerLevel = UnitLevel and UnitLevel("player") or 0
+local playerLevel = Addon.API and Addon.API.GetUnitLevel() or 0
 goldFrame.playerName:SetText("Character: " .. playerName .. " (Level " .. playerLevel .. ")")
 goldFrame.sessionMoneyGained = Addon.UI.CreateFontString(goldFrame, goldFrame.playerName)
 goldFrame.sessionMoneySpent = Addon.UI.CreateFontString(goldFrame, goldFrame.sessionMoneyGained)

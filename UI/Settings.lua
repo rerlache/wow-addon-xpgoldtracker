@@ -111,7 +111,11 @@ end
 CreateSettingsCheckboxes()
 
 local settingsEventFrame = CreateFrame("Frame", "XPGSettingsEventListener", UIParent)
-pcall(settingsEventFrame.RegisterEvent, settingsEventFrame, "PLAYER_LOGIN")
+if Addon.API and Addon.API.RegisterEvent then
+    Addon.API.RegisterEvent(settingsEventFrame, "PLAYER_LOGIN")
+else
+    pcall(settingsEventFrame.RegisterEvent, settingsEventFrame, "PLAYER_LOGIN")
+end
 settingsEventFrame:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" then
         CreateSettingsCheckboxes()
@@ -132,24 +136,8 @@ local function RegisterSettingsPanel()
         return
     end
 
-    settingsFrame.name = "XP and Gold Gained"
-
-    if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
-        local ok, category = pcall(Settings.RegisterCanvasLayoutCategory, settingsFrame, settingsFrame.name)
-        if ok and category then
-            local registered = pcall(Settings.RegisterAddOnCategory, category)
-            if registered then
-                settingsRegistered = true
-                return
-            end
-        end
-    end
-
-    if InterfaceOptions_AddCategory then
-        local ok = pcall(InterfaceOptions_AddCategory, settingsFrame)
-        if ok then
-            settingsRegistered = true
-        end
+    if Addon.API and Addon.API.RegisterOptions then
+        settingsRegistered = Addon.API.RegisterOptions(settingsFrame)
     end
 end
 
@@ -158,8 +146,13 @@ end
 RegisterSettingsPanel()
 pcall(function()
     local eventFrame = CreateFrame("Frame", nil, UIParent)
-    eventFrame:RegisterEvent("ADDON_LOADED")
-    eventFrame:RegisterEvent("PLAYER_LOGIN")
+    if Addon.API and Addon.API.RegisterEvent then
+        Addon.API.RegisterEvent(eventFrame, "ADDON_LOADED")
+        Addon.API.RegisterEvent(eventFrame, "PLAYER_LOGIN")
+    else
+        pcall(eventFrame.RegisterEvent, eventFrame, "ADDON_LOADED")
+        pcall(eventFrame.RegisterEvent, eventFrame, "PLAYER_LOGIN")
+    end
     eventFrame:SetScript("OnEvent", function(_, event, addonName)
         if event == "PLAYER_LOGIN" or (event == "ADDON_LOADED" and addonName == "XPGoldGained") then
             RegisterSettingsPanel()

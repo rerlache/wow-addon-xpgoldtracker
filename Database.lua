@@ -235,7 +235,11 @@ Addon.Database = {
 }
 
 local databaseFrame = CreateFrame("Frame")
-pcall(databaseFrame.RegisterEvent, databaseFrame, "ADDON_LOADED")
+if XPGoldGained.API and XPGoldGained.API.RegisterEvent then
+    XPGoldGained.API.RegisterEvent(databaseFrame, "ADDON_LOADED")
+else
+    pcall(databaseFrame.RegisterEvent, databaseFrame, "ADDON_LOADED")
+end
 databaseFrame:SetScript("OnEvent", function(_, event, addonName)
     if event == "ADDON_LOADED" and addonName == ADDON_NAME then
         initializeDatabase()
