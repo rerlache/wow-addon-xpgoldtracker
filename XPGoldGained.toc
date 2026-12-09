@@ -1,5 +1,5 @@
-## Interface: 11504
-## Title: XPandGoldGained
+## Interface: 16001
+## Title: XP and Gold gained
 ## Notes: Display's the XP and Gold you gained.
 ## Author: Robin Erlacher
 ## Version: 0.1.0
@@ -7,6 +7,11 @@
 ## X-Curse-Project-ID: 999999
 ## SavedVariables:
 ## SavedVariablesPerCharacter: XPGoldDB
+## X-Forever-Core: v1.18.4
 
+Database.lua
+Helpers.lua
+UI/GoldFrame.lua
+UI/XPFrame.lua
+UI/Settings.lua
 XPGoldGained.lua
-Settings.lua

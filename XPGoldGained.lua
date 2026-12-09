@@ -1,99 +1,161 @@
-if not XPGoldDB then
-    XPGoldDB = {}
+local Addon = XPGoldGained
+Addon.Database.Initialize()
+
+Addon.PlayedTime = {}
+
+local lastMoney
+local lastPlayerXP
+local lastPlayerXPMax
+local lastPlayerLevel
+
+local function setMoneyBaseline()
+    lastMoney = GetMoney()
 end
-print("XP and Gold Gained addon successfully loaded")
 
-local mainFrame = CreateFrame("Frame", "XPGoldGained", UIParent, "BasicFrameTemplateWithInset")
-mainFrame:SetSize(500, 350)
-mainFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-table.insert(UISpecialFrames, "XPGoldGained")
+local function setXPBaseline()
+    lastPlayerXP = UnitXP("player")
+    lastPlayerXPMax = UnitXPMax("player")
+    lastPlayerLevel = UnitLevel("player")
+end
 
-mainFrame.TitleBg:SetHeight(30)
-mainFrame.title = mainFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-mainFrame.title:SetPoint("TOPLEFT", mainFrame.TitleBg, "TOPLEFT", 5, -3)
-mainFrame.title:SetText("XP and Gold Gained")
+local function trackMoneyGained()
+    local currentMoney = GetMoney()
 
-mainFrame:EnableMouse(true)
-mainFrame:SetMovable(true)
-mainFrame:RegisterForDrag("LeftButton")
-
-mainFrame.playerName = mainFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-mainFrame.playerName:SetPoint("TOPLEFT", mainFrame, "TOPLEFT", 15, -35)
-mainFrame.playerName:SetText("Character: " .. UnitName("player") .. " (Level " .. UnitLevel("player") .. ")")
-mainFrame.totalPlayerKills = mainFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-mainFrame.totalPlayerKills:SetPoint("TOPLEFT", mainFrame.playerName, "BOTTOMLEFT", 0, -10)
-mainFrame.totalPlayerKills:SetText("Total Session Kills: ".. (XPGoldDB.kills or "0"))
-mainFrame.totalCurrency = mainFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-mainFrame.totalCurrency:SetPoint("TOPLEFT", mainFrame.totalPlayerKills, "BOTTOMLEFT", 0, -10)
-mainFrame.totalCurrency:SetText("Gold: " .. (XPGoldDB.gold or "0") .. " Silver: " .. (XPGoldDB.silver or "0") .. " Copper: " .. (XPGoldDB.copper or "0"))
-
-mainFrame:SetScript("OnDragStart", function (self)  
-    self:StartMoving()    
-end)
-mainFrame:SetScript("OnDragStop", function (self)
-    self:StopMovingOrSizing()
-end)
-mainFrame:SetScript("OnShow", function ()
-    PlaySound(808)
-    mainFrame.totalPlayerKills:SetText("Total Session Kills: ".. (XPGoldDB.kills or "0"))
-    mainFrame.totalCurrency:SetText("Gold: " .. (XPGoldDB.gold or "0") .. " Silver: " .. (XPGoldDB.silver or "0") .. " Copper: " .. (XPGoldDB.copper or "0"))
-end)
-mainFrame:SetScript("OnHide", function ()
-    PlaySound(808)
-end)
-
-
-SLASH_XPANDGOLDGAIN1 = "/xpgold"
-SLASH_XPANDGOLDGAIN2 = "/xgg"
-SlashCmdList["XPANDGOLDGAIN"] = function (msg)
-    print(msg or "no input")
-    if mainFrame:IsShown() then
-        mainFrame:Hide()
-    else
-        mainFrame:Show()
+    if lastMoney then
+        if currentMoney > lastMoney then
+            local gainedCopper = currentMoney - lastMoney
+            XPGoldDB.totals.moneyCopper = (XPGoldDB.totals.moneyCopper or 0) + gainedCopper
+            XPGoldDB.session.moneyCopper = (XPGoldDB.session.moneyCopper or 0) + gainedCopper
+        elseif currentMoney < lastMoney then
+            local spentCopper = lastMoney - currentMoney
+            XPGoldDB.totals.moneySpentCopper = (XPGoldDB.totals.moneySpentCopper or 0) + spentCopper
+            XPGoldDB.session.moneySpentCopper = (XPGoldDB.session.moneySpentCopper or 0) + spentCopper
+        end
     end
+
+    lastMoney = currentMoney
+end
+
+local function trackXPGained()
+    if not Addon.Database.GetSetting("enableXPTracking") then
+        setXPBaseline()
+        return
+    end
+
+    local currentXP = UnitXP("player")
+    local currentXPMax = UnitXPMax("player")
+    local currentLevel = UnitLevel("player")
+    local gainedXP = 0
+    local leveledUp = lastPlayerLevel and currentLevel > lastPlayerLevel or false
+
+    if leveledUp then
+        local beforeLevelXP = lastPlayerXP and lastPlayerXPMax
+            and math.max(0, lastPlayerXPMax - lastPlayerXP)
+            or 0
+        gainedXP = beforeLevelXP + currentXP
+        XPGoldDB.session.xpThisLevel = 0
+    elseif lastPlayerXP then
+        gainedXP = math.max(0, currentXP - lastPlayerXP)
+    end
+
+    if gainedXP > 0 then
+        XPGoldDB.totals.xp = (XPGoldDB.totals.xp or 0) + gainedXP
+        XPGoldDB.session.xp = (XPGoldDB.session.xp or 0) + gainedXP
+        XPGoldDB.session.xpThisLevel = leveledUp
+            and currentXP
+            or (XPGoldDB.session.xpThisLevel or 0) + gainedXP
+    end
+
+    lastPlayerXP = currentXP
+    lastPlayerXPMax = currentXPMax
+    lastPlayerLevel = currentLevel
+end
+
+function Addon.ResetSession()
+    Addon.Database.ResetSession()
+    setMoneyBaseline()
+    setXPBaseline()
+
+    if Addon.UI.RefreshGoldFrame then
+        Addon.UI.RefreshGoldFrame()
+    end
+    if Addon.UI.RefreshXPFrame then
+        Addon.UI.RefreshXPFrame()
+    end
+
+    print("XP and Gold Gained: session data reset")
 end
 
 local eventListenerFrame = CreateFrame("Frame", "XGGEventListenerFrame", UIParent)
-local function eventHandler(self, event, ...)
-    -- print("-- debugging --")
-    local _, eventType = CombatLogGetCurrentEventInfo()
-    if event == "COMBAT_LOG_EVENT_UNFILTERED" and XPGoldDB.settingsKeys.enableKillTracking then
-        if eventType and eventType == "PARTY_KILL" then
-            if not XPGoldDB.kills then
-                XPGoldDB.kills = 1
+
+local function eventHandler(_, event, ...)
+    if event == "TIME_PLAYED_MSG" then
+        local totalTime, levelTime = ...
+        Addon.PlayedTime.totalBase = tonumber(totalTime) or 0
+        Addon.PlayedTime.levelBase = tonumber(levelTime) or 0
+        Addon.PlayedTime.receivedAt = time()
+    elseif event == "PLAYER_LOGIN" then
+        Addon.Database.ResetSession()
+        setMoneyBaseline()
+        setXPBaseline()
+        if RequestTimePlayed then
+            RequestTimePlayed()
+        end
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        setMoneyBaseline()
+        setXPBaseline()
+        if XPGoldGainedGoldFrame then
+            if Addon.Database.GetSetting("showGoldFrame") then
+                XPGoldGainedGoldFrame:Show()
             else
-                XPGoldDB.kills = XPGoldDB.kills + 1
+                XPGoldGainedGoldFrame:Hide()
             end
         end
-    elseif event == "CHAT_MSG_MONEY" and XPGoldDB.settingsKeys.enableGoldTracking then
-        local msg = ...
-        local gold = tonumber(string.match(msg, "(%d+) Gold")) or 0
-        local silver = tonumber(string.match(msg, "(%d+) Silver")) or 0
-        local copper = tonumber(string.match(msg, "(%d+) Copper")) or 0
-        XPGoldDB.gold = (XPGoldDB.gold or 0) + gold
-        XPGoldDB.silver = (XPGoldDB.silver or 0) + silver
-        XPGoldDB.copper = (XPGoldDB.copper or 0) + copper
-        if XPGoldDB.copper >= 100 then
-            XPGoldDB.silver = XPGoldDB.silver + math.floor(XPGoldDB.copper / 100)
-            XPGoldDB.copper = XPGoldDB.copper % 100
+        if XPGoldGainedXPFrame then
+            if Addon.Database.GetSetting("showXPFrame") then
+                XPGoldGainedXPFrame:Show()
+            else
+                XPGoldGainedXPFrame:Hide()
+            end
         end
-        if XPGoldDB.silver >= 100 then
-            XPGoldDB.gold = XPGoldDB.gold + math.floor(XPGoldDB.silver / 100)
-            XPGoldDB.silver = XPGoldDB.silver % 100
+    elseif event == "PLAYER_LEVEL_UP" then
+        XPGoldDB.session.xpThisLevel = 0
+        setXPBaseline()
+        if RequestTimePlayed then
+            RequestTimePlayed()
+        end
+    elseif event == "COMBAT_LOG_EVENT_UNFILTERED" then
+        local _, eventType, _, sourceGUID = CombatLogGetCurrentEventInfo()
+        if eventType == "PARTY_KILL"
+            and sourceGUID == UnitGUID("player")
+            and Addon.Database.GetSetting("enableKillTracking")
+        then
+            XPGoldDB.totals.kills = (XPGoldDB.totals.kills or 0) + 1
+            XPGoldDB.session.kills = (XPGoldDB.session.kills or 0) + 1
         end
     elseif event == "PLAYER_MONEY" then
-        local msg = ...
-        -- print(event)
-        -- print("debug: " .. msg)
+        if Addon.Database.GetSetting("enableGoldTracking") then
+            trackMoneyGained()
+        else
+            setMoneyBaseline()
+        end
+    elseif event == "PLAYER_XP_UPDATE" then
+        trackXPGained()
     end
 
-    if mainFrame:IsShown() then
-        mainFrame.totalPlayerKills:SetText("Total Kills: ".. (XPGoldDB.kills or "0"))
-        mainFrame.totalCurrency:SetText("Gold: " .. (XPGoldDB.gold or "0") .. " Silver: " .. (XPGoldDB.silver or "0") .. " Copper: " .. (XPGoldDB.copper or "0"))
+    if Addon.UI.RefreshGoldFrame then
+        Addon.UI.RefreshGoldFrame()
+    end
+    if Addon.UI.RefreshXPFrame then
+        Addon.UI.RefreshXPFrame()
     end
 end
+
 eventListenerFrame:SetScript("OnEvent", eventHandler)
+eventListenerFrame:RegisterEvent("PLAYER_LOGIN")
+eventListenerFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 eventListenerFrame:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
-eventListenerFrame:RegisterEvent("CHAT_MSG_MONEY")
 eventListenerFrame:RegisterEvent("PLAYER_MONEY")
+eventListenerFrame:RegisterEvent("PLAYER_XP_UPDATE")
+eventListenerFrame:RegisterEvent("PLAYER_LEVEL_UP")
+eventListenerFrame:RegisterEvent("TIME_PLAYED_MSG")
