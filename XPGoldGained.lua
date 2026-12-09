@@ -1,13 +1,6 @@
 local Addon = XPGoldGained
 Addon.Database.Initialize()
 
-SLASH_XGGMAIN1 = "/xgg"
-SLASH_XGGSETTINGS1 = "/xgo"
-SLASH_XGGSETTINGS2 = "/xggs"
-SLASH_XGGXP1 = "/xpxp"
-SLASH_XGGXP2 = "/xggxp"
-SLASH_XPGOLD1 = "/xpgold"
-
 local function toggleFrame(frame, settingKey)
     if not frame then
         print("XPGoldGained: frame is not available yet. Please /reload.")
