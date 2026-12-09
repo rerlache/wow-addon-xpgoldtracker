@@ -1,10 +1,12 @@
 local Addon = XPGoldGained
 
-local goldFrame = Addon.UI.CreatePanel("XPGoldGainedGoldFrame", 500, 260, nil, false)
+local goldFrame = Addon.UI.CreatePanel("XPGoldGainedGoldFrame", 320, 260, nil, false)
 goldFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
 if not Addon.UI.RestoreFramePosition("gold", goldFrame) then
     Addon.UI.RestoreFramePosition("main", goldFrame)
 end
+
+goldFrame:ApplyFrameStyle(XPGoldDB.settings.frameStyle or "Modern")
 
 goldFrame:EnableMouse(true)
 goldFrame:SetMovable(true)
@@ -25,16 +27,16 @@ goldFrame.levelPlayed = Addon.UI.CreateFontString(goldFrame, goldFrame.totalPlay
 goldFrame.goldPerHour = Addon.UI.CreateFontString(goldFrame, goldFrame.levelPlayed)
 
 function Addon.UI.ApplyGoldFrameSettings()
-    local width = XPGoldDB.settings.goldFrameWidth or 500
+    local width = XPGoldDB.settings.goldFrameWidth or 320
     local height = XPGoldDB.settings.goldFrameHeight or 260
     local fontSize = XPGoldDB.settings.goldFontSize or 12
 
-    width = math.max(300, math.min(700, tonumber(width) or 500))
+    width = math.max(300, math.min(700, tonumber(width) or 320))
     height = math.max(160, math.min(400, tonumber(height) or 260))
     fontSize = math.max(8, math.min(20, tonumber(fontSize) or 12))
 
     goldFrame:SetSize(width, height)
-    local transparency = XPGoldDB.settings.goldFrameTransparency or 40
+    local transparency = XPGoldDB.settings.goldFrameTransparency or 100
     goldFrame:SetBackgroundAlpha((100 - transparency) / 100)
     Addon.UI.ApplyFontSize(goldFrame, fontSize)
 

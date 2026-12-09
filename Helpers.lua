@@ -264,6 +264,7 @@ function Addon.UI.CreateSlider(parent, label, key, minimum, maximum, step, yOffs
         updating = true
         slider:SetValue(newValue)
         slider.EditBox:SetText(tostring(newValue))
+        updateVisual(newValue)
         updating = false
 
         Addon.Database.SetSetting(key, newValue)
@@ -290,10 +291,91 @@ function Addon.UI.CreateSlider(parent, label, key, minimum, maximum, step, yOffs
     slider.track = slider:CreateTexture(nil, "BACKGROUND")
     slider.track:SetPoint("LEFT", 0, 0)
     slider.track:SetPoint("RIGHT", 0, 0)
-    slider.track:SetHeight(4)
+    slider.track:SetHeight(6)
     slider.track:SetColorTexture(0.35, 0.35, 0.35, 1)
 
+    slider.fill = slider:CreateTexture(nil, "ARTWORK")
+    slider.fill:SetPoint("LEFT", slider.track, "LEFT", 0, 0)
+    slider.fill:SetHeight(6)
+    slider.fill:SetColorTexture(0.25, 0.75, 1.0, 1)
+
+    slider.thumb = slider:CreateTexture(nil, "OVERLAY")
+    slider.thumb:SetSize(14, 14)
+    slider.thumb:SetColorTexture(0.85, 0.85, 0.85, 1)
+
+    local function updateVisual(newValue)
+        local width = slider:GetWidth()
+        local ratio = maximum > minimum
+            and math.max(0, math.min(1, (newValue - minimum) / (maximum - minimum)))
+            or 0
+
+        slider.fill:SetWidth(math.max(0, width * ratio))
+        slider.thumb:ClearAllPoints()
+        slider.thumb:SetPoint("CENTER", slider, "LEFT", width * ratio, 0)
+    end
+
+    updateVisual(value)
+
+    slider:SetScript("OnValueChanged", function(_, newValue)
+        newValue = math.floor(tonumber(newValue) or minimum)
+        updateVisual(newValue)
+        if not updating then
+            updateValue(newValue)
+        end
+    end)
+
+    slider:EnableMouse(true)
+    slider:SetScript("OnMouseDown", function(self)
+        self:SetScript("OnUpdate", function(sliderFrame)
+            local cursorX = GetCursorPosition()
+            local scale = UIParent:GetEffectiveScale()
+            local left = sliderFrame:GetLeft()
+            local width = sliderFrame:GetWidth()
+
+            if cursorX and scale and left and width and width > 0 then
+                local ratio = math.max(0, math.min(1, ((cursorX / scale) - left) / width))
+                local newValue = minimum + (ratio * (maximum - minimum))
+                newValue = math.floor((newValue / step) + 0.5) * step
+                updateValue(newValue)
+            end
+        end)
+    end)
+    slider:SetScript("OnMouseUp", function(self)
+        self:SetScript("OnUpdate", nil)
+    end)
+
     return slider
+end
+
+function Addon.UI.CreateStyleDropdown(parent, yOffset, onChanged)
+    local dropdown = CreateFrame("Button", nil, parent)
+    dropdown:SetSize(100, 24)
+    dropdown:SetPoint("TOPLEFT", parent, "TOPLEFT", 200, yOffset)
+
+    dropdown.background = dropdown:CreateTexture(nil, "BACKGROUND")
+    dropdown.background:SetAllPoints()
+    dropdown.background:SetColorTexture(0.18, 0.18, 0.20, 1)
+
+    dropdown.text = dropdown:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    dropdown.text:SetPoint("CENTER")
+
+    dropdown.Label = dropdown:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    dropdown.Label:SetPoint("RIGHT", dropdown, "LEFT", -10, 0)
+    dropdown.Label:SetText("Frame Style")
+
+    local current = XPGoldDB.settings.frameStyle or "Modern"
+    dropdown.text:SetText(current)
+
+    dropdown:SetScript("OnClick", function()
+        current = current == "Modern" and "Classic" or "Modern"
+        XPGoldDB.settings.frameStyle = current
+        dropdown.text:SetText(current)
+        if onChanged then
+            onChanged(current)
+        end
+    end)
+
+    return dropdown
 end
 
 function Addon.UI.CreateFontSizeDropdown(parent, label, key, yOffset, onChanged)
@@ -402,6 +484,50 @@ function Addon.UI.CreatePanel(frameName, width, height, titleText, showTitleBar)
     frame:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
     end)
+
+    frame.borders = {}
+    for edgeName, pointTable in pairs({
+        top = { "TOPLEFT", "TOPRIGHT", 0, -1, 1 },
+        bottom = { "BOTTOMLEFT", "BOTTOMRIGHT", 0, 1, 1 },
+        left = { "TOPLEFT", "BOTTOMLEFT", -1, 0, 1 },
+        right = { "TOPRIGHT", "BOTTOMRIGHT", 1, 0, 1 },
+    }) do
+        local texture = frame:CreateTexture(nil, "OVERLAY")
+        if edgeName == "top" or edgeName == "bottom" then
+            texture:SetPoint(pointTable[1], 0, pointTable[4])
+            texture:SetPoint(pointTable[2], 0, pointTable[4])
+            texture:SetHeight(pointTable[5])
+        else
+            texture:SetPoint(pointTable[1], pointTable[3], 0)
+            texture:SetPoint(pointTable[2], pointTable[3], 0)
+            texture:SetWidth(pointTable[5])
+        end
+        texture:SetColorTexture(0.35, 0.30, 0.20, 1)
+        texture:Hide()
+        frame.borders[edgeName] = texture
+    end
+
+    function frame:ApplyFrameStyle(style)
+        style = style == "Classic" and "Classic" or "Modern"
+
+        if style == "Classic" then
+            frame.background:SetColorTexture(0.05, 0.05, 0.06, 0.96)
+            if frame.showTitleBar then
+                frame.borderTop:SetColorTexture(0.28, 0.22, 0.12, 1)
+            end
+            for _, border in pairs(frame.borders) do
+                border:Show()
+            end
+        else
+            frame.background:SetColorTexture(0.08, 0.08, 0.10, 0.96)
+            if frame.showTitleBar then
+                frame.borderTop:SetColorTexture(0.16, 0.16, 0.20, 1)
+            end
+            for _, border in pairs(frame.borders) do
+                border:Hide()
+            end
+        end
+    end
 
     return frame
 end

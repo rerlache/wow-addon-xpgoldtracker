@@ -1,6 +1,6 @@
 local Addon = XPGoldGained
 
-local xpFrame = Addon.UI.CreatePanel("XPGoldGainedXPFrame", 420, 120, nil, false)
+local xpFrame = Addon.UI.CreatePanel("XPGoldGainedXPFrame", 600, 120, nil, false)
 xpFrame:SetPoint("CENTER", UIParent, "CENTER", 300, 0)
 Addon.UI.RestoreFramePosition("xp", xpFrame)
 xpFrame:EnableMouse(true)
@@ -47,16 +47,16 @@ xpFrame.remainingXPText = xpFrame.xpBar:CreateFontString(nil, "OVERLAY", "GameFo
 xpFrame.remainingXPText:SetPoint("RIGHT", xpFrame.xpBar, "RIGHT", -6, 0)
 
 function Addon.UI.ApplyXPFrameSettings()
-    local width = XPGoldDB.settings.xpFrameWidth or 420
+    local width = XPGoldDB.settings.xpFrameWidth or 600
     local height = XPGoldDB.settings.xpFrameHeight or 120
     local fontSize = XPGoldDB.settings.xpFontSize or 12
 
-    width = math.max(300, math.min(600, tonumber(width) or 420))
+    width = math.max(300, math.min(600, tonumber(width) or 600))
     height = math.max(80, math.min(300, tonumber(height) or 120))
     fontSize = math.max(8, math.min(20, tonumber(fontSize) or 12))
 
     xpFrame:SetSize(width, height)
-    local transparency = XPGoldDB.settings.xpFrameTransparency or 40
+    local transparency = XPGoldDB.settings.xpFrameTransparency or 100
     xpFrame:SetBackgroundAlpha((100 - transparency) / 100)
     xpFrame.xpBar:SetSize(width - 30, 30)
     Addon.UI.ApplyFontSize(xpFrame, fontSize)
@@ -128,6 +128,7 @@ else
     xpFrame:Hide()
 end
 
+xpFrame:ApplyFrameStyle(XPGoldDB.settings.frameStyle or "Modern")
 Addon.UI.XPFrame = xpFrame
 Addon.UI.ApplyXPFrameSettings()
 Addon.UI.RefreshXPFrame()

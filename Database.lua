@@ -106,16 +106,17 @@ local function initializeDatabase()
             enableXPTracking = true,
             showXPFrame = true,
             showGoldFrame = true,
-            xpFrameWidth = 420,
+            frameStyle = "Modern",
+            xpFrameWidth = 600,
             xpFrameHeight = 120,
             xpFontSize = 12,
-            goldFrameWidth = 500,
+            goldFrameWidth = 320,
             goldFrameHeight = 260,
             goldFontSize = 12,
             xpFrameOpacity = 60,
             goldFrameOpacity = 60,
-            xpFrameTransparency = 40,
-            goldFrameTransparency = 40,
+            xpFrameTransparency = 100,
+            goldFrameTransparency = 100,
         },
         framePositions = {
             gold = nil,
@@ -166,15 +167,19 @@ local function initializeDatabase()
         XPGoldDB.settings.showGoldFrame = true
     end
 
+    if XPGoldDB.settings.frameStyle ~= "Classic" then
+        XPGoldDB.settings.frameStyle = "Modern"
+    end
+
     local frameSettingDefaults = {
-        xpFrameWidth = 420,
+        xpFrameWidth = 600,
         xpFrameHeight = 120,
         xpFontSize = 12,
-        xpFrameTransparency = 40,
-        goldFrameWidth = 500,
+        xpFrameTransparency = 100,
+        goldFrameWidth = 320,
         goldFrameHeight = 260,
         goldFontSize = 12,
-        goldFrameTransparency = 40,
+        goldFrameTransparency = 100,
     }
 
     for key, defaultValue in pairs(frameSettingDefaults) do

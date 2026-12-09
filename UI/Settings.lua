@@ -28,7 +28,7 @@ local settings = {
     }
 }
 
-local settingsFrame = Addon.UI.CreatePanel("XPGoldGainedSettingsFrame", 520, 620, "XP and Gold Gained Settings")
+local settingsFrame = Addon.UI.CreatePanel("XPGoldGainedSettingsFrame", 520, 680, "XP and Gold Gained Settings")
 settingsFrame:SetPoint("CENTER")
 Addon.UI.RestoreFramePosition("settings", settingsFrame)
 settingsFrame:Hide()
@@ -50,45 +50,45 @@ local function CreateSectionHeader(text, yOffset)
     header:SetText(text)
 end
 
-CreateSectionHeader("XP Frame", -180)
-Addon.UI.CreateSlider(settingsFrame, "Width", "xpFrameWidth", 300, 600, 10, -220, function()
+CreateSectionHeader("XP Frame", -220)
+Addon.UI.CreateSlider(settingsFrame, "Width", "xpFrameWidth", 300, 600, 10, -260, function()
     if Addon.UI.ApplyXPFrameSettings then
         Addon.UI.ApplyXPFrameSettings()
     end
 end)
-Addon.UI.CreateSlider(settingsFrame, "Height", "xpFrameHeight", 80, 300, 10, -270, function()
+Addon.UI.CreateSlider(settingsFrame, "Height", "xpFrameHeight", 80, 300, 10, -310, function()
     if Addon.UI.ApplyXPFrameSettings then
         Addon.UI.ApplyXPFrameSettings()
     end
 end)
-Addon.UI.CreateFontSizeDropdown(settingsFrame, "Font Size", "xpFontSize", -320, function()
+Addon.UI.CreateFontSizeDropdown(settingsFrame, "Font Size", "xpFontSize", -350, function()
     if Addon.UI.ApplyXPFrameSettings then
         Addon.UI.ApplyXPFrameSettings()
     end
 end)
-Addon.UI.CreateSlider(settingsFrame, "XP Frame Transparency", "xpFrameTransparency", 0, 100, 1, -370, function()
+Addon.UI.CreateSlider(settingsFrame, "XP Frame Transparency", "xpFrameTransparency", 0, 100, 1, -400, function()
     if Addon.UI.ApplyXPFrameSettings then
         Addon.UI.ApplyXPFrameSettings()
     end
 end)
 
-CreateSectionHeader("Gold Frame", -450)
-Addon.UI.CreateSlider(settingsFrame, "Width", "goldFrameWidth", 300, 700, 10, -490, function()
+CreateSectionHeader("Gold Frame", -480)
+Addon.UI.CreateSlider(settingsFrame, "Width", "goldFrameWidth", 300, 700, 10, -520, function()
     if Addon.UI.ApplyGoldFrameSettings then
         Addon.UI.ApplyGoldFrameSettings()
     end
 end)
-Addon.UI.CreateSlider(settingsFrame, "Height", "goldFrameHeight", 160, 400, 10, -540, function()
+Addon.UI.CreateSlider(settingsFrame, "Height", "goldFrameHeight", 160, 400, 10, -570, function()
     if Addon.UI.ApplyGoldFrameSettings then
         Addon.UI.ApplyGoldFrameSettings()
     end
 end)
-Addon.UI.CreateFontSizeDropdown(settingsFrame, "Font Size", "goldFontSize", -590, function()
+Addon.UI.CreateFontSizeDropdown(settingsFrame, "Font Size", "goldFontSize", -620, function()
     if Addon.UI.ApplyGoldFrameSettings then
         Addon.UI.ApplyGoldFrameSettings()
     end
 end)
-Addon.UI.CreateSlider(settingsFrame, "Gold Frame Transparency", "goldFrameTransparency", 0, 100, 1, -610, function()
+Addon.UI.CreateSlider(settingsFrame, "Gold Frame Transparency", "goldFrameTransparency", 0, 100, 1, -640, function()
     if Addon.UI.ApplyGoldFrameSettings then
         Addon.UI.ApplyGoldFrameSettings()
     end
@@ -130,4 +130,18 @@ end
 
 pcall(RegisterGameOptions)
 
+settingsFrame:ApplyFrameStyle(XPGoldDB.settings.frameStyle or "Modern")
+
 Addon.UI.SettingsFrame = settingsFrame
+
+Addon.UI.CreateStyleDropdown(settingsFrame, -185, function(style)
+    if Addon.UI.SettingsFrame then
+        Addon.UI.SettingsFrame:ApplyFrameStyle(style)
+    end
+    if Addon.UI.XPFrame then
+        Addon.UI.XPFrame:ApplyFrameStyle(style)
+    end
+    if Addon.UI.GoldFrame then
+        Addon.UI.GoldFrame:ApplyFrameStyle(style)
+    end
+end)
