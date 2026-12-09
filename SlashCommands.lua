@@ -23,6 +23,13 @@ local function toggleFrame(frame, settingKey)
     end
 end
 
+local function getSettingsFrame()
+    if Addon.UI and Addon.UI.EnsureSettingsFrame then
+        return Addon.UI.EnsureSettingsFrame()
+    end
+    return Addon.UI and Addon.UI.SettingsFrame
+end
+
 function Commands.Initialize()
     SLASH_XGGMAIN1 = "/xgg"
     SLASH_XGGSETTINGS1 = "/xgo"
@@ -37,7 +44,7 @@ function Commands.Initialize()
         local command = string.lower(tostring(message or "")):match("^%s*(.-)%s*$")
 
         if command == "" then
-            toggleFrame(Addon.UI and Addon.UI.SettingsFrame)
+            toggleFrame(getSettingsFrame())
         elseif command == "xp" then
             toggleFrame(Addon.UI and Addon.UI.XPFrame, "showXPFrame")
         elseif command == "gold" then
@@ -56,7 +63,7 @@ function Commands.Initialize()
     end
 
     SlashCmdList["XGGSETTINGS"] = function()
-        toggleFrame(Addon.UI and Addon.UI.SettingsFrame)
+        toggleFrame(getSettingsFrame())
     end
 
     SlashCmdList["XGGXP"] = function()

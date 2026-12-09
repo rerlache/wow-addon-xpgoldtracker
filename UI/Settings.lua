@@ -28,75 +28,94 @@ local settings = {
     }
 }
 
-local settingsFrame = Addon.UI.CreatePanel("XPGoldGainedSettingsFrame", 520, 680, "XP and Gold Gained Settings")
-settingsFrame:SetPoint("CENTER")
-Addon.UI.ConfigureMovableFrame("settings", settingsFrame)
-settingsFrame:Hide()
-
-local function CreateSectionHeader(text, yOffset)
-    local header = settingsFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    header:SetPoint("TOPLEFT", settingsFrame, "TOPLEFT", 15, yOffset)
-    header:SetText(text)
-end
-
-CreateSectionHeader("XP Frame", -220)
-Addon.UI.CreateSlider(settingsFrame, "Width", "xpFrameWidth", 300, 600, 10, -260, function()
-    if Addon.UI.ApplyXPFrameSettings then
-        Addon.UI.ApplyXPFrameSettings()
-    end
-end)
-Addon.UI.CreateSlider(settingsFrame, "Height", "xpFrameHeight", 80, 300, 10, -310, function()
-    if Addon.UI.ApplyXPFrameSettings then
-        Addon.UI.ApplyXPFrameSettings()
-    end
-end)
-Addon.UI.CreateFontSizeDropdown(settingsFrame, "Font Size", "xpFontSize", -350, function()
-    if Addon.UI.ApplyXPFrameSettings then
-        Addon.UI.ApplyXPFrameSettings()
-    end
-end)
-Addon.UI.CreateSlider(settingsFrame, "XP Frame Transparency", "xpFrameTransparency", 0, 100, 1, -400, function()
-    if Addon.UI.ApplyXPFrameSettings then
-        Addon.UI.ApplyXPFrameSettings()
-    end
-end)
-
-CreateSectionHeader("Gold Frame", -480)
-Addon.UI.CreateSlider(settingsFrame, "Width", "goldFrameWidth", 300, 700, 10, -520, function()
-    if Addon.UI.ApplyGoldFrameSettings then
-        Addon.UI.ApplyGoldFrameSettings()
-    end
-end)
-Addon.UI.CreateSlider(settingsFrame, "Height", "goldFrameHeight", 160, 400, 10, -570, function()
-    if Addon.UI.ApplyGoldFrameSettings then
-        Addon.UI.ApplyGoldFrameSettings()
-    end
-end)
-Addon.UI.CreateFontSizeDropdown(settingsFrame, "Font Size", "goldFontSize", -620, function()
-    if Addon.UI.ApplyGoldFrameSettings then
-        Addon.UI.ApplyGoldFrameSettings()
-    end
-end)
-Addon.UI.CreateSlider(settingsFrame, "Gold Frame Transparency", "goldFrameTransparency", 0, 100, 1, -640, function()
-    if Addon.UI.ApplyGoldFrameSettings then
-        Addon.UI.ApplyGoldFrameSettings()
-    end
-end)
-
+local settingsFrame = nil
 local settingsCreated = false
 
-local function CreateSettingsCheckboxes()
+local function CreateFallbackSettingsFrame()
+    local fallback = CreateFrame("Frame", "XPGoldGainedSettingsFallback", UIParent)
+    fallback:SetSize(520, 220)
+    fallback:SetPoint("CENTER")
+    fallback:EnableMouse(true)
+    fallback:SetMovable(true)
+    fallback:RegisterForDrag("LeftButton")
+    fallback:SetScript("OnDragStart", fallback.StartMoving)
+    fallback:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        if Addon.UI.SaveFramePosition then
+            Addon.UI.SaveFramePosition("settings", self)
+        end
+    end)
+
+    fallback.background = fallback:CreateTexture(nil, "BACKGROUND")
+    fallback.background:SetAllPoints()
+    fallback.background:SetColorTexture(0.08, 0.08, 0.10, 0.96)
+
+    fallback.title = fallback:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    fallback.title:SetPoint("TOP", 0, -18)
+    fallback.title:SetText("XP and Gold Gained Settings")
+
+    fallback.message = fallback:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    fallback.message:SetPoint("CENTER", 0, 10)
+    fallback.message:SetText("Custom settings controls unavailable.\nUse /xgg xp or /xgg gold.")
+
+    fallback.close = CreateFrame("Button", nil, fallback)
+    fallback.close:SetSize(24, 24)
+    fallback.close:SetPoint("TOPRIGHT", -6, -6)
+    fallback.close:SetText("X")
+    fallback.close:SetScript("OnClick", function()
+        fallback:Hide()
+    end)
+
+    fallback:Hide()
+    return fallback
+end
+
+local function BuildSettingsFrame()
     if settingsCreated then
-        return
+        return settingsFrame
     end
 
     settingsCreated = true
-    Addon.Database.Initialize()
-    for index, setting in ipairs(settings) do
-        Addon.UI.CreateCheckbox(settingsFrame, index - 1, setting)
+    local ok, err = pcall(function()
+        settingsFrame = Addon.UI.CreatePanel("XPGoldGainedSettingsFrame", 520, 680, "XP and Gold Gained Settings")
+        settingsFrame:SetPoint("CENTER")
+        Addon.UI.ConfigureMovableFrame("settings", settingsFrame)
+        settingsFrame:Hide()
+
+        local function CreateSectionHeader(text, yOffset)
+            local header = settingsFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+            header:SetPoint("TOPLEFT", settingsFrame, "TOPLEFT", 15, yOffset)
+            header:SetText(text)
+        end
+
+        CreateSectionHeader("XP Frame", -220)
+        Addon.UI.CreateSlider(settingsFrame, "Width", "xpFrameWidth", 300, 600, 10, -260, Addon.UI.ApplyXPFrameSettings)
+        Addon.UI.CreateSlider(settingsFrame, "Height", "xpFrameHeight", 80, 300, 10, -310, Addon.UI.ApplyXPFrameSettings)
+        Addon.UI.CreateFontSizeDropdown(settingsFrame, "Font Size", "xpFontSize", -350, Addon.UI.ApplyXPFrameSettings)
+        Addon.UI.CreateSlider(settingsFrame, "XP Frame Transparency", "xpFrameTransparency", 0, 100, 1, -400, Addon.UI.ApplyXPFrameSettings)
+
+        CreateSectionHeader("Gold Frame", -480)
+        Addon.UI.CreateSlider(settingsFrame, "Width", "goldFrameWidth", 300, 700, 10, -520, Addon.UI.ApplyGoldFrameSettings)
+        Addon.UI.CreateSlider(settingsFrame, "Height", "goldFrameHeight", 160, 400, 10, -570, Addon.UI.ApplyGoldFrameSettings)
+        Addon.UI.CreateFontSizeDropdown(settingsFrame, "Font Size", "goldFontSize", -620, Addon.UI.ApplyGoldFrameSettings)
+        Addon.UI.CreateSlider(settingsFrame, "Gold Frame Transparency", "goldFrameTransparency", 0, 100, 1, -640, Addon.UI.ApplyGoldFrameSettings)
+
+        for index, setting in ipairs(settings) do
+            Addon.UI.CreateCheckbox(settingsFrame, index - 1, setting)
+        end
+    end)
+
+    if not ok then
+        print("XPGoldGained: Settings controls unavailable: " .. tostring(err))
+        settingsFrame = CreateFallbackSettingsFrame()
     end
+
+    Addon.UI.SettingsFrame = settingsFrame
+    return settingsFrame
 end
 
-CreateSettingsCheckboxes()
+function Addon.UI.EnsureSettingsFrame()
+    return BuildSettingsFrame()
+end
 
-Addon.UI.SettingsFrame = settingsFrame
+-- No Settings UI is created until explicitly requested.
