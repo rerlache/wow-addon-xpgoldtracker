@@ -34,27 +34,60 @@ function API.GetMoney()
 end
 
 function API.GetUnitXP()
-    if type(UnitXP) ~= "function" then
-        return 0
+    if type(UnitXP) == "function" then
+        local ok, value = pcall(UnitXP, "player")
+        if ok then
+            return tonumber(value) or 0
+        end
     end
-    local ok, value = pcall(UnitXP, "player")
-    return ok and (tonumber(value) or 0) or 0
+    for _, getterName in ipairs({ "GetXP", "GetPlayerXP" }) do
+        local getter = _G[getterName]
+        if type(getter) == "function" then
+            local ok, value = pcall(getter)
+            if ok then
+                return tonumber(value) or 0
+            end
+        end
+    end
+    return 0
 end
 
 function API.GetUnitXPMax()
-    if type(UnitXPMax) ~= "function" then
-        return 0
+    if type(UnitXPMax) == "function" then
+        local ok, value = pcall(UnitXPMax, "player")
+        if ok then
+            return tonumber(value) or 0
+        end
     end
-    local ok, value = pcall(UnitXPMax, "player")
-    return ok and (tonumber(value) or 0) or 0
+    for _, getterName in ipairs({ "GetXPMax", "GetMaxXP", "GetPlayerXPMax" }) do
+        local getter = _G[getterName]
+        if type(getter) == "function" then
+            local ok, value = pcall(getter)
+            if ok then
+                return tonumber(value) or 0
+            end
+        end
+    end
+    return 0
 end
 
 function API.GetUnitLevel()
-    if type(UnitLevel) ~= "function" then
-        return 0
+    if type(UnitLevel) == "function" then
+        local ok, value = pcall(UnitLevel, "player")
+        if ok then
+            return tonumber(value) or 0
+        end
     end
-    local ok, value = pcall(UnitLevel, "player")
-    return ok and (tonumber(value) or 0) or 0
+    for _, getterName in ipairs({ "GetUnitLevel", "GetPlayerLevel", "GetLevel" }) do
+        local getter = _G[getterName]
+        if type(getter) == "function" then
+            local ok, value = pcall(getter, "player")
+            if ok then
+                return tonumber(value) or 0
+            end
+        end
+    end
+    return 0
 end
 
 function API.RequestPlayedTime()
@@ -108,4 +141,24 @@ function API.GetCombatLogEvent()
         return eventType, sourceGUID
     end
     return nil
+end
+
+function API.IsMaxLevel()
+    local level = API.GetUnitLevel()
+
+    local maxLevel
+    if type(GetMaxPlayerLevel) == "function" then
+        local ok, value = pcall(GetMaxPlayerLevel)
+        if ok then maxLevel = tonumber(value) end
+    elseif type(MAX_PLAYER_LEVEL) == "number" then
+        maxLevel = tonumber(MAX_PLAYER_LEVEL)
+    elseif type(GetMaxLevelForPlayerExpansion) == "function" then
+        local ok, value = pcall(GetMaxLevelForPlayerExpansion)
+        if ok then maxLevel = tonumber(value) end
+    end
+
+    if maxLevel and maxLevel > 0 then
+        return level >= maxLevel
+    end
+    return false
 end

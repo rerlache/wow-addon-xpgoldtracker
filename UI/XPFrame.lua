@@ -119,10 +119,28 @@ function Addon.UI.RefreshXPFrame()
             xpFrame.etaText:SetText("Time to Level Up: Calculating...")
         end
     else
-        xpFrame.xpBar.fill:SetSize(xpFrame.xpBar:GetWidth(), 30)
-        xpFrame.currentXPText:SetText("Current XP: Max level")
-        xpFrame.remainingXPText:SetText("Remaining XP: 0")
-        xpFrame.etaText:SetText("Time to Level Up: Max level")
+        xpFrame.xpBar.fill:SetSize(0, 30)
+
+        local isMaxLevel = false
+        if Addon.API and type(Addon.API.IsMaxLevel) == "function" then
+            isMaxLevel = Addon.API.IsMaxLevel()
+        end
+
+        if isMaxLevel then
+            xpFrame.currentXPText:SetText("Current XP: Max level")
+            xpFrame.remainingXPText:SetText("Remaining XP: 0")
+            xpFrame.etaText:SetText("Time to Level Up: Max level")
+        else
+            xpFrame.currentXPText:SetText("Current XP: Unavailable")
+            xpFrame.remainingXPText:SetText("Remaining XP: Unavailable")
+            xpFrame.etaText:SetText("Time to Level Up: Unavailable")
+        end
+    end
+
+    if not xpFrame.debugXPReported then
+        xpFrame.debugXPReported = true
+        print("XPGoldGained DEBUG: XP frame level=" .. tostring(level) .. " currentXP=" .. tostring(currentXP) .. " requiredXP=" .. tostring(requiredXP))
+        print("XPGoldGained DEBUG: UnitXP=" .. tostring(type(UnitXP)) .. " UnitXPMax=" .. tostring(type(UnitXPMax)) .. " UnitLevel=" .. tostring(type(UnitLevel)))
     end
 end
 
