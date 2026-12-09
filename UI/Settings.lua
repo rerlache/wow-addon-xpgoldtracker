@@ -136,3 +136,45 @@ settingsFrame:ApplyFrameStyle(XPGoldDB.settings.frameStyle or "Modern")
 
 -- Settings are intentionally opened through slash commands only until
 -- the custom client exposes a verified AddOn options API.
+
+local settingsRegistered = false
+
+local function RegisterSettingsPanel()
+    if settingsRegistered then
+        return
+    end
+
+    settingsFrame.name = "XP and Gold Gained"
+
+    if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
+        local ok, category = pcall(Settings.RegisterCanvasLayoutCategory, settingsFrame, settingsFrame.name)
+        if ok and category then
+            local registered = pcall(Settings.RegisterAddOnCategory, category)
+            if registered then
+                settingsRegistered = true
+                return
+            end
+        end
+    end
+
+    if InterfaceOptions_AddCategory then
+        local ok = pcall(InterfaceOptions_AddCategory, settingsFrame)
+        if ok then
+            settingsRegistered = true
+        end
+    end
+end
+
+-- Register immediately and again after login because different Forever builds
+-- expose their options UI at slightly different startup stages.
+RegisterSettingsPanel()
+pcall(function()
+    local eventFrame = CreateFrame("Frame", nil, UIParent)
+    eventFrame:RegisterEvent("ADDON_LOADED")
+    eventFrame:RegisterEvent("PLAYER_LOGIN")
+    eventFrame:SetScript("OnEvent", function(_, event, addonName)
+        if event == "PLAYER_LOGIN" or (event == "ADDON_LOADED" and addonName == "XPGoldGained") then
+            RegisterSettingsPanel()
+        end
+    end)
+end)
