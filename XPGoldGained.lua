@@ -190,15 +190,17 @@ local function eventHandler(_, event, ...)
 end
 
 eventListenerFrame:SetScript("OnEvent", eventHandler)
-eventListenerFrame:RegisterEvent("PLAYER_LOGIN")
-eventListenerFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
-eventListenerFrame:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
-eventListenerFrame:RegisterEvent("PLAYER_MONEY")
-eventListenerFrame:RegisterEvent("PLAYER_XP_UPDATE")
-eventListenerFrame:RegisterEvent("PLAYER_LEVEL_UP")
-eventListenerFrame:RegisterEvent("TIME_PLAYED_MSG")
-eventListenerFrame:RegisterEvent("ADDON_ACTION_BLOCKED")
-eventListenerFrame:RegisterEvent("ADDON_ACTION_FORBIDDEN")
+for _, eventName in ipairs({
+    "PLAYER_LOGIN",
+    "PLAYER_ENTERING_WORLD",
+    "COMBAT_LOG_EVENT_UNFILTERED",
+    "PLAYER_MONEY",
+    "PLAYER_XP_UPDATE",
+    "PLAYER_LEVEL_UP",
+    "TIME_PLAYED_MSG",
+}) do
+    pcall(eventListenerFrame.RegisterEvent, eventListenerFrame, eventName)
+end
 
 SLASH_XGGMAIN1 = "/xgg"
 SLASH_XGGSETTINGS1 = "/xgo"

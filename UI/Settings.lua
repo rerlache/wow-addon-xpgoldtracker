@@ -111,26 +111,12 @@ end
 CreateSettingsCheckboxes()
 
 local settingsEventFrame = CreateFrame("Frame", "XPGSettingsEventListener", UIParent)
-settingsEventFrame:RegisterEvent("PLAYER_LOGIN")
+pcall(settingsEventFrame.RegisterEvent, settingsEventFrame, "PLAYER_LOGIN")
 settingsEventFrame:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" then
         CreateSettingsCheckboxes()
     end
 end)
-
-local function RegisterGameOptions()
-    if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
-        local category = Settings.RegisterCanvasLayoutCategory(settingsFrame, "XP and Gold Gained")
-        Settings.RegisterAddOnCategory(category)
-    elseif InterfaceOptions_AddCategory then
-        settingsFrame.name = "XP and Gold Gained"
-        InterfaceOptions_AddCategory(settingsFrame)
-    end
-end
-
-pcall(RegisterGameOptions)
-
-settingsFrame:ApplyFrameStyle(XPGoldDB.settings.frameStyle or "Modern")
 
 Addon.UI.SettingsFrame = settingsFrame
 
@@ -145,3 +131,8 @@ Addon.UI.CreateStyleDropdown(settingsFrame, -185, function(style)
         Addon.UI.GoldFrame:ApplyFrameStyle(style)
     end
 end)
+
+settingsFrame:ApplyFrameStyle(XPGoldDB.settings.frameStyle or "Modern")
+
+-- Settings are intentionally opened through slash commands only until
+-- the custom client exposes a verified AddOn options API.

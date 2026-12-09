@@ -237,7 +237,7 @@ Addon.Database = {
 }
 
 local databaseFrame = CreateFrame("Frame")
-databaseFrame:RegisterEvent("ADDON_LOADED")
+pcall(databaseFrame.RegisterEvent, databaseFrame, "ADDON_LOADED")
 databaseFrame:SetScript("OnEvent", function(_, event, addonName)
     if event == "ADDON_LOADED" and addonName == ADDON_NAME then
         initializeDatabase()
