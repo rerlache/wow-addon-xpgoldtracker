@@ -364,11 +364,14 @@ function Addon.UI.CreateStyleDropdown(parent, yOffset, onChanged)
     dropdown.Label:SetText("Frame Style")
 
     local current = XPGoldDB.settings.frameStyle or "Modern"
+    if current ~= "Classic" then
+        current = "Modern"
+    end
     dropdown.text:SetText(current)
 
     dropdown:SetScript("OnClick", function()
         current = current == "Modern" and "Classic" or "Modern"
-        XPGoldDB.settings.frameStyle = current
+        Addon.Database.SetSetting("frameStyle", current)
         dropdown.text:SetText(current)
         if onChanged then
             onChanged(current)
@@ -487,10 +490,10 @@ function Addon.UI.CreatePanel(frameName, width, height, titleText, showTitleBar)
 
     frame.borders = {}
     for edgeName, pointTable in pairs({
-        top = { "TOPLEFT", "TOPRIGHT", 0, -1, 1 },
-        bottom = { "BOTTOMLEFT", "BOTTOMRIGHT", 0, 1, 1 },
-        left = { "TOPLEFT", "BOTTOMLEFT", -1, 0, 1 },
-        right = { "TOPRIGHT", "BOTTOMRIGHT", 1, 0, 1 },
+        top = { "TOPLEFT", "TOPRIGHT", 0, -2, 2 },
+        bottom = { "BOTTOMLEFT", "BOTTOMRIGHT", 0, 2, 2 },
+        left = { "TOPLEFT", "BOTTOMLEFT", -2, 0, 2 },
+        right = { "TOPRIGHT", "BOTTOMRIGHT", 2, 0, 2 },
     }) do
         local texture = frame:CreateTexture(nil, "OVERLAY")
         if edgeName == "top" or edgeName == "bottom" then
@@ -502,18 +505,22 @@ function Addon.UI.CreatePanel(frameName, width, height, titleText, showTitleBar)
             texture:SetPoint(pointTable[2], pointTable[3], 0)
             texture:SetWidth(pointTable[5])
         end
-        texture:SetColorTexture(0.35, 0.30, 0.20, 1)
+        texture:SetColorTexture(0.52, 0.43, 0.25, 1)
         texture:Hide()
         frame.borders[edgeName] = texture
     end
 
+    frame.currentFrameStyle = "Modern"
+
     function frame:ApplyFrameStyle(style)
         style = style == "Classic" and "Classic" or "Modern"
+        frame.currentFrameStyle = style
 
         if style == "Classic" then
-            frame.background:SetColorTexture(0.05, 0.05, 0.06, 0.96)
+            frame.background:SetColorTexture(0.10, 0.09, 0.07, 0.96)
             if frame.showTitleBar then
-                frame.borderTop:SetColorTexture(0.28, 0.22, 0.12, 1)
+                frame.borderTop:SetColorTexture(0.38, 0.31, 0.18, 1)
+                frame.title:SetTextColor(1.0, 0.82, 0.55, 1)
             end
             for _, border in pairs(frame.borders) do
                 border:Show()
@@ -522,6 +529,7 @@ function Addon.UI.CreatePanel(frameName, width, height, titleText, showTitleBar)
             frame.background:SetColorTexture(0.08, 0.08, 0.10, 0.96)
             if frame.showTitleBar then
                 frame.borderTop:SetColorTexture(0.16, 0.16, 0.20, 1)
+                frame.title:SetTextColor(1.0, 1.0, 1.0, 1)
             end
             for _, border in pairs(frame.borders) do
                 border:Hide()
