@@ -348,37 +348,10 @@ function Addon.UI.CreateSlider(parent, label, key, minimum, maximum, step, yOffs
 end
 
 function Addon.UI.CreateStyleDropdown(parent, yOffset, onChanged)
-    local dropdown = CreateFrame("Button", nil, parent)
-    dropdown:SetSize(100, 24)
-    dropdown:SetPoint("TOPLEFT", parent, "TOPLEFT", 200, yOffset)
-
-    dropdown.background = dropdown:CreateTexture(nil, "BACKGROUND")
-    dropdown.background:SetAllPoints()
-    dropdown.background:SetColorTexture(0.18, 0.18, 0.20, 1)
-
-    dropdown.text = dropdown:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    dropdown.text:SetPoint("CENTER")
-
-    dropdown.Label = dropdown:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    dropdown.Label:SetPoint("RIGHT", dropdown, "LEFT", -10, 0)
-    dropdown.Label:SetText("Frame Style")
-
-    local current = XPGoldDB.settings.frameStyle or "Modern"
-    if current ~= "Classic" then
-        current = "Modern"
-    end
-    dropdown.text:SetText(current)
-
-    dropdown:SetScript("OnClick", function()
-        current = current == "Modern" and "Classic" or "Modern"
-        Addon.Database.SetSetting("frameStyle", current)
-        dropdown.text:SetText(current)
-        if onChanged then
-            onChanged(current)
-        end
-    end)
-
-    return dropdown
+    local label = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    label:SetPoint("TOPLEFT", parent, "TOPLEFT", 200, yOffset)
+    label:SetText("Frame Style: Modern")
+    return label
 end
 
 function Addon.UI.CreateFontSizeDropdown(parent, label, key, yOffset, onChanged)
@@ -489,51 +462,12 @@ function Addon.UI.CreatePanel(frameName, width, height, titleText, showTitleBar)
     end)
 
     frame.borders = {}
-    for edgeName, pointTable in pairs({
-        top = { "TOPLEFT", "TOPRIGHT", 0, -2, 2 },
-        bottom = { "BOTTOMLEFT", "BOTTOMRIGHT", 0, 2, 2 },
-        left = { "TOPLEFT", "BOTTOMLEFT", -2, 0, 2 },
-        right = { "TOPRIGHT", "BOTTOMRIGHT", 2, 0, 2 },
-    }) do
-        local texture = frame:CreateTexture(nil, "OVERLAY")
-        if edgeName == "top" or edgeName == "bottom" then
-            texture:SetPoint(pointTable[1], 0, pointTable[4])
-            texture:SetPoint(pointTable[2], 0, pointTable[4])
-            texture:SetHeight(pointTable[5])
-        else
-            texture:SetPoint(pointTable[1], pointTable[3], 0)
-            texture:SetPoint(pointTable[2], pointTable[3], 0)
-            texture:SetWidth(pointTable[5])
-        end
-        texture:SetColorTexture(0.52, 0.43, 0.25, 1)
-        texture:Hide()
-        frame.borders[edgeName] = texture
-    end
 
-    frame.currentFrameStyle = "Modern"
-
-    function frame:ApplyFrameStyle(style)
-        style = style == "Classic" and "Classic" or "Modern"
-        frame.currentFrameStyle = style
-
-        if style == "Classic" then
-            frame.background:SetColorTexture(0.10, 0.09, 0.07, 0.96)
-            if frame.showTitleBar then
-                frame.borderTop:SetColorTexture(0.38, 0.31, 0.18, 1)
-                frame.title:SetTextColor(1.0, 0.82, 0.55, 1)
-            end
-            for _, border in pairs(frame.borders) do
-                border:Show()
-            end
-        else
-            frame.background:SetColorTexture(0.08, 0.08, 0.10, 0.96)
-            if frame.showTitleBar then
-                frame.borderTop:SetColorTexture(0.16, 0.16, 0.20, 1)
-                frame.title:SetTextColor(1.0, 1.0, 1.0, 1)
-            end
-            for _, border in pairs(frame.borders) do
-                border:Hide()
-            end
+    function frame:ApplyFrameStyle()
+        frame.background:SetColorTexture(0.08, 0.08, 0.10, 0.96)
+        if frame.showTitleBar then
+            frame.borderTop:SetColorTexture(0.16, 0.16, 0.20, 1)
+            frame.title:SetTextColor(1.0, 1.0, 1.0, 1)
         end
     end
 

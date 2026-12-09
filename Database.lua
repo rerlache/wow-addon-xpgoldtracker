@@ -167,9 +167,7 @@ local function initializeDatabase()
         XPGoldDB.settings.showGoldFrame = true
     end
 
-    if XPGoldDB.settings.frameStyle ~= "Classic" then
-        XPGoldDB.settings.frameStyle = "Modern"
-    end
+    XPGoldDB.settings.frameStyle = "Modern"
 
     local frameSettingDefaults = {
         xpFrameWidth = 600,

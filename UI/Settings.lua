@@ -120,19 +120,7 @@ end)
 
 Addon.UI.SettingsFrame = settingsFrame
 
-Addon.UI.CreateStyleDropdown(settingsFrame, -185, function(style)
-    if Addon.UI.SettingsFrame then
-        Addon.UI.SettingsFrame:ApplyFrameStyle(style)
-    end
-    if Addon.UI.XPFrame then
-        Addon.UI.XPFrame:ApplyFrameStyle(style)
-    end
-    if Addon.UI.GoldFrame then
-        Addon.UI.GoldFrame:ApplyFrameStyle(style)
-    end
-end)
-
-settingsFrame:ApplyFrameStyle(XPGoldDB.settings.frameStyle or "Modern")
+settingsFrame:ApplyFrameStyle()
 
 -- Settings are intentionally opened through slash commands only until
 -- the custom client exposes a verified AddOn options API.
