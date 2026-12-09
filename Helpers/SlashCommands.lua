@@ -55,6 +55,8 @@ function Commands.Initialize()
             print("  /xgg ? - display this help")
             print("  /xgggold - show or hide the Gold frame")
             print("  /xgggold reset - reset Gold session data")
+            print("  /xggxp - show or hide the XP frame")
+            print("  /xggo - show or hide Options")
         else
             print("Unknown /xgg command. Use /xgg ? for help.")
         end

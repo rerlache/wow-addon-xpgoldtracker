@@ -2,22 +2,22 @@
 ## Title: XP and Gold gained
 ## Notes: Display's the XP and Gold you gained.
 ## Author: Robin Erlacher
-## Version: 0.7.0
+## Version: 0.7.1
 ## RequiredDeps:
 ## X-Curse-Project-ID: 999999
 ## SavedVariables:
 ## SavedVariablesPerCharacter: XPGoldDB
 ## X-Forever-Core: v1.18.4
 
-Compatibility.lua
-Formatting.lua
-Events.lua
+Helpers/Compatibility.lua
+Helpers/Formatting.lua
+Helpers/Events.lua
 Database.lua
-Helpers.lua
+Helpers/Helpers.lua
 UI/Controls.lua
-Tracking.lua
-SlashCommands.lua
-XPGoldGained.lua
+Helpers/Tracking.lua
 UI/Settings.lua
 UI/GoldFrame.lua
 UI/XPFrame.lua
+Helpers/SlashCommands.lua
+XPGoldGained.lua
