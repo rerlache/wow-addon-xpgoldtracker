@@ -10,6 +10,7 @@
 ## X-Forever-Core: v1.18.4
 
 Compatibility.lua
+Formatting.lua
 Events.lua
 Database.lua
 Helpers.lua
