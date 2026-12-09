@@ -89,87 +89,16 @@ local function safeRefreshXP()
     end
 end
 
-Addon.PlayedTime = {}
-
-local lastMoney
-local lastPlayerXP
-local lastPlayerXPMax
-local lastPlayerLevel
-
-local function getMoneySafe()
-    if Addon.API and Addon.API.GetMoney then
-        return Addon.API.GetMoney()
-    end
-    return 0
-end
-
 local function setMoneyBaseline()
-    lastMoney = getMoneySafe()
+    if Addon.Tracking then
+        Addon.Tracking.SetMoneyBaseline()
+    end
 end
 
 local function setXPBaseline()
-    if Addon.API then
-        lastPlayerXP = Addon.API.GetUnitXP()
-        lastPlayerXPMax = Addon.API.GetUnitXPMax()
-        lastPlayerLevel = Addon.API.GetUnitLevel()
-        return
+    if Addon.Tracking then
+        Addon.Tracking.SetXPBaseline()
     end
-    lastPlayerXP = UnitXP and UnitXP("player") or 0
-    lastPlayerXPMax = UnitXPMax and UnitXPMax("player") or 0
-    lastPlayerLevel = UnitLevel and UnitLevel("player") or 0
-end
-
-local function trackMoneyGained()
-    local currentMoney = getMoneySafe()
-
-    if lastMoney then
-        if currentMoney > lastMoney then
-            local gainedCopper = currentMoney - lastMoney
-            XPGoldDB.totals.moneyCopper = (XPGoldDB.totals.moneyCopper or 0) + gainedCopper
-            XPGoldDB.session.moneyCopper = (XPGoldDB.session.moneyCopper or 0) + gainedCopper
-        elseif currentMoney < lastMoney then
-            local spentCopper = lastMoney - currentMoney
-            XPGoldDB.totals.moneySpentCopper = (XPGoldDB.totals.moneySpentCopper or 0) + spentCopper
-            XPGoldDB.session.moneySpentCopper = (XPGoldDB.session.moneySpentCopper or 0) + spentCopper
-        end
-    end
-
-    lastMoney = currentMoney
-end
-
-local function trackXPGained()
-    if not Addon.Database.GetSetting("enableXPTracking") then
-        setXPBaseline()
-        return
-    end
-
-    local currentXP = Addon.API and Addon.API.GetUnitXP() or (UnitXP and UnitXP("player") or 0)
-    local currentXPMax = Addon.API and Addon.API.GetUnitXPMax() or (UnitXPMax and UnitXPMax("player") or 0)
-    local currentLevel = Addon.API and Addon.API.GetUnitLevel() or (UnitLevel and UnitLevel("player") or 0)
-    local gainedXP = 0
-    local leveledUp = lastPlayerLevel and currentLevel > lastPlayerLevel or false
-
-    if leveledUp then
-        local beforeLevelXP = lastPlayerXP and lastPlayerXPMax
-            and math.max(0, lastPlayerXPMax - lastPlayerXP)
-            or 0
-        gainedXP = beforeLevelXP + currentXP
-        XPGoldDB.session.xpThisLevel = 0
-    elseif lastPlayerXP then
-        gainedXP = math.max(0, currentXP - lastPlayerXP)
-    end
-
-    if gainedXP > 0 then
-        XPGoldDB.totals.xp = (XPGoldDB.totals.xp or 0) + gainedXP
-        XPGoldDB.session.xp = (XPGoldDB.session.xp or 0) + gainedXP
-        XPGoldDB.session.xpThisLevel = leveledUp
-            and currentXP
-            or (XPGoldDB.session.xpThisLevel or 0) + gainedXP
-    end
-
-    lastPlayerXP = currentXP
-    lastPlayerXPMax = currentXPMax
-    lastPlayerLevel = currentLevel
 end
 
 function Addon.ResetGoldSession()
@@ -249,17 +178,16 @@ local function eventHandler(_, event, ...)
             and (not UnitGUID or sourceGUID == UnitGUID("player"))
             and Addon.Database.GetSetting("enableKillTracking")
         then
-            XPGoldDB.totals.kills = (XPGoldDB.totals.kills or 0) + 1
-            XPGoldDB.session.kills = (XPGoldDB.session.kills or 0) + 1
+            if Addon.Tracking then Addon.Tracking.TrackKill() end
         end
     elseif event == "PLAYER_MONEY" then
         if Addon.Database.GetSetting("enableGoldTracking") then
-            trackMoneyGained()
+            if Addon.Tracking then Addon.Tracking.TrackMoney() end
         else
             setMoneyBaseline()
         end
     elseif event == "PLAYER_XP_UPDATE" then
-        trackXPGained()
+        if Addon.Tracking then Addon.Tracking.TrackXP() end
     end
 
     safeRefreshGold()

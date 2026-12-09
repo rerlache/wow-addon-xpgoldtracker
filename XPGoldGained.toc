@@ -12,6 +12,7 @@
 Compatibility.lua
 Database.lua
 Helpers.lua
+Tracking.lua
 XPGoldGained.lua
 UI/GoldFrame.lua
 UI/XPFrame.lua
