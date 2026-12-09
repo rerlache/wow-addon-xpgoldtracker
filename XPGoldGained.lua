@@ -63,15 +63,6 @@ function Addon.ResetSession()
 end
 
 local function eventHandler(event, ...)
-    if event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
-        local addonName, blockedAction = ...
-        print((addonName or "XPGoldGained") .. " blocked action: " .. tostring(blockedAction or "unknown"))
-        if debugstack then
-            print(debugstack(2, 4, 0))
-        end
-        return
-    end
-
     if event == "TIME_PLAYED_MSG" then
         local totalTime, levelTime = ...
         Addon.PlayedTime.totalBase = tonumber(totalTime) or 0
@@ -133,8 +124,7 @@ for _, eventName in ipairs({
     "PLAYER_MONEY",
     "PLAYER_XP_UPDATE",
     "PLAYER_LEVEL_UP",
-    "ADDON_ACTION_BLOCKED",
-    "ADDON_ACTION_FORBIDDEN",
+    "TIME_PLAYED_MSG",
 }) do
     if Addon.Events and Addon.Events.Register then
         Addon.Events.Register(eventName, eventHandler)
