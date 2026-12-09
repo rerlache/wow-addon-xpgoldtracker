@@ -132,5 +132,18 @@ pollingFrame:SetScript("OnUpdate", function(_, elapsed)
     Addon.RefreshAll()
 end)
 
+function Addon.DebugPrint(...)
+    if not Addon.Database
+        or type(Addon.Database.GetSetting) ~= "function"
+        or not Addon.Database.GetSetting("enableDebugLogging")
+    then
+        return
+    end
+
+    print("XPGoldGained DEBUG:", ...)
+end
+
 print("XP and Gold Gained loaded. Use /xgg ? for commands.")
-print("XPGoldGained DEBUG: protected event registration disabled; polling enabled")
+if Addon.DebugPrint then
+    Addon.DebugPrint("protected event registration disabled; polling enabled")
+end

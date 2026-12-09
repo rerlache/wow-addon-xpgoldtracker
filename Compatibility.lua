@@ -12,13 +12,13 @@ function API.SafeCall(func, ...)
 end
 
 function API.RegisterEvent(frame, eventName)
-    print("XPGoldGained DEBUG: registering event=" .. tostring(eventName))
+    Addon.DebugPrint("registering event=" .. tostring(eventName))
     if not frame or type(frame.RegisterEvent) ~= "function" then
-        print("XPGoldGained DEBUG: event registration unavailable for=" .. tostring(eventName))
+        Addon.DebugPrint("event registration unavailable for=" .. tostring(eventName))
         return false
     end
     local ok = pcall(frame.RegisterEvent, frame, eventName)
-    print("XPGoldGained DEBUG: event registration result=" .. tostring(ok) .. " event=" .. tostring(eventName))
+    Addon.DebugPrint("event registration result=" .. tostring(ok) .. " event=" .. tostring(eventName))
     return ok
 end
 

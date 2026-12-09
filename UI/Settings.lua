@@ -25,6 +25,11 @@ local settings = {
         settingText = "Show Gold Frame",
         settingsKey = "showGoldFrame",
         settingTooltip = "While enabled, the Gold statistics frame can be displayed."
+    },
+    {
+        settingText = "Enable debug logging",
+        settingsKey = "enableDebugLogging",
+        settingTooltip = "While enabled, XP and Gold Gained prints debug information to chat."
     }
 }
 

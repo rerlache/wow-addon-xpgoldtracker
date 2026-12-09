@@ -36,6 +36,13 @@ xpFrame.currentXPText:SetPoint("LEFT", xpFrame.xpBar, "LEFT", 6, 0)
 xpFrame.remainingXPText = xpFrame.xpBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 xpFrame.remainingXPText:SetPoint("RIGHT", xpFrame.xpBar, "RIGHT", -6, 0)
 
+xpFrame.levelText:SetText("0")
+xpFrame.durationText:SetText("Session Duration: 00:00:00")
+xpFrame.etaText:SetText("Time to Level Up: Calculating...")
+xpFrame.currentXPText:SetText("Current XP: 0")
+xpFrame.remainingXPText:SetText("Remaining XP: 0")
+xpFrame.xpBar.fill:SetSize(0, 30)
+
 function Addon.UI.ApplyXPFrameSettings()
     if not Addon.Database or type(Addon.Database.GetSetting) ~= "function" then
         return
@@ -85,13 +92,13 @@ function Addon.UI.RefreshXPFrame()
 
     if Addon.API then
         if type(Addon.API.GetUnitLevel) == "function" then
-            level = Addon.API.GetUnitLevel()
+            level = tonumber(Addon.API.GetUnitLevel()) or 0
         end
         if type(Addon.API.GetUnitXP) == "function" then
-            currentXP = Addon.API.GetUnitXP()
+            currentXP = tonumber(Addon.API.GetUnitXP()) or 0
         end
         if type(Addon.API.GetUnitXPMax) == "function" then
-            requiredXP = Addon.API.GetUnitXPMax()
+            requiredXP = tonumber(Addon.API.GetUnitXPMax()) or 0
         end
     end
 
@@ -137,11 +144,7 @@ function Addon.UI.RefreshXPFrame()
         end
     end
 
-    if not xpFrame.debugXPReported then
-        xpFrame.debugXPReported = true
-        print("XPGoldGained DEBUG: XP frame level=" .. tostring(level) .. " currentXP=" .. tostring(currentXP) .. " requiredXP=" .. tostring(requiredXP))
-        print("XPGoldGained DEBUG: UnitXP=" .. tostring(type(UnitXP)) .. " UnitXPMax=" .. tostring(type(UnitXPMax)) .. " UnitLevel=" .. tostring(type(UnitLevel)))
-    end
+    Addon.DebugPrint("XP frame level=" .. tostring(level) .. " currentXP=" .. tostring(currentXP) .. " requiredXP=" .. tostring(requiredXP))
 end
 
 local xpUpdateElapsed = 0

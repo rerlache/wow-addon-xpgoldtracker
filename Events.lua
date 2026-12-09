@@ -26,7 +26,9 @@ local function callHandlers(eventName, ...)
 end
 
 frame:SetScript("OnEvent", function(_, eventName, ...)
-    print("XPGoldGained DEBUG: received event=" .. tostring(eventName))
+    if Addon.DebugPrint then
+        Addon.DebugPrint("received event=" .. tostring(eventName))
+    end
     callHandlers(eventName, ...)
 end)
 
@@ -47,7 +49,7 @@ function Events.Register(eventName, handler)
 
     if not registeredEvents[eventName] then
         registeredEvents[eventName] = true
-        print("XPGoldGained DEBUG: event handler stored without protected registration=" .. tostring(eventName))
+        Addon.DebugPrint("event handler stored=" .. tostring(eventName))
     end
 
     return true

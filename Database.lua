@@ -81,6 +81,7 @@ local function initializeDatabase()
             enableXPTracking = true,
             showXPFrame = true,
             showGoldFrame = true,
+            enableDebugLogging = false,
             xpFrameWidth = 600,
             xpFrameHeight = 120,
             xpFontSize = 12,
@@ -133,6 +134,9 @@ local function initializeDatabase()
     end
     if type(XPGoldDB.settings.showGoldFrame) ~= "boolean" then
         XPGoldDB.settings.showGoldFrame = true
+    end
+    if type(XPGoldDB.settings.enableDebugLogging) ~= "boolean" then
+        XPGoldDB.settings.enableDebugLogging = false
     end
 
     local frameSettingDefaults = {

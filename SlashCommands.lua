@@ -32,6 +32,7 @@ end
 
 function Commands.Initialize()
     SLASH_XGGMAIN1 = "/xgg"
+    SLASH_XGGSETTINGS1 = "/xggo"
     SLASH_XGGXP1 = "/xggxp"
     SLASH_XPGOLD1 = "/xgggold"
 
@@ -41,8 +42,7 @@ function Commands.Initialize()
         local command = string.lower(tostring(message or "")):match("^%s*(.-)%s*$")
 
         if command == "" then
-            -- toggleFrame(getSettingsFrame())
-            print("XPGoldGained: Settings window disabled for testing.")
+            toggleFrame(getSettingsFrame())
         elseif command == "xp" then
             toggleFrame(Addon.UI and Addon.UI.XPFrame, "showXPFrame")
         elseif command == "gold" then
@@ -61,8 +61,7 @@ function Commands.Initialize()
     end
 
     SlashCmdList["XGGSETTINGS"] = function()
-        -- toggleFrame(getSettingsFrame())
-        print("XPGoldGained: Settings window disabled for testing.")
+        toggleFrame(getSettingsFrame())
     end
 
     SlashCmdList["XGGXP"] = function()
