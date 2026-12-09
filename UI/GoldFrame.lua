@@ -2,7 +2,6 @@ local Addon = XPGoldGained
 
 local goldFrame = Addon.UI.CreatePanel("XPGoldGainedGoldFrame", 320, 260, nil, false)
 goldFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-goldFrame:ApplyFrameStyle()
 Addon.UI.ConfigureMovableFrame("gold", goldFrame, "main")
 
 goldFrame.playerName = goldFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")

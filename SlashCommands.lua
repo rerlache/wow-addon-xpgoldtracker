@@ -32,11 +32,8 @@ end
 
 function Commands.Initialize()
     SLASH_XGGMAIN1 = "/xgg"
-    SLASH_XGGSETTINGS1 = "/xgo"
-    SLASH_XGGSETTINGS2 = "/xggs"
-    SLASH_XGGXP1 = "/xpxp"
-    SLASH_XGGXP2 = "/xggxp"
-    SLASH_XPGOLD1 = "/xpgold"
+    SLASH_XGGXP1 = "/xggxp"
+    SLASH_XPGOLD1 = "/xgggold"
 
     SlashCmdList = SlashCmdList or {}
 
@@ -44,7 +41,8 @@ function Commands.Initialize()
         local command = string.lower(tostring(message or "")):match("^%s*(.-)%s*$")
 
         if command == "" then
-            toggleFrame(getSettingsFrame())
+            -- toggleFrame(getSettingsFrame())
+            print("XPGoldGained: Settings window disabled for testing.")
         elseif command == "xp" then
             toggleFrame(Addon.UI and Addon.UI.XPFrame, "showXPFrame")
         elseif command == "gold" then
@@ -55,15 +53,16 @@ function Commands.Initialize()
             print("  /xgg xp - show or hide the XP progress frame")
             print("  /xgg gold - show or hide the Gold frame")
             print("  /xgg ? - display this help")
-            print("  /xpgold - show or hide the Gold frame")
-            print("  /xpgold reset - reset Gold session data")
+            print("  /xgggold - show or hide the Gold frame")
+            print("  /xgggold reset - reset Gold session data")
         else
             print("Unknown /xgg command. Use /xgg ? for help.")
         end
     end
 
     SlashCmdList["XGGSETTINGS"] = function()
-        toggleFrame(getSettingsFrame())
+        -- toggleFrame(getSettingsFrame())
+        print("XPGoldGained: Settings window disabled for testing.")
     end
 
     SlashCmdList["XGGXP"] = function()

@@ -114,7 +114,6 @@ end)
 
 Addon.UI.ApplyFrameVisibility(xpFrame, "showXPFrame")
 
-xpFrame:ApplyFrameStyle()
 Addon.UI.XPFrame = xpFrame
 Addon.UI.ApplyXPFrameSettings()
 Addon.UI.RefreshXPFrame()

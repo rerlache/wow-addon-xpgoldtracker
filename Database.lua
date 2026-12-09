@@ -3,7 +3,7 @@ local ADDON_NAME = "XPGoldGained"
 XPGoldGained = XPGoldGained or {}
 
 local Addon = XPGoldGained
-local DATABASE_VERSION = 1
+local DATABASE_VERSION = 2
 
 local function copyMissing(target, defaults)
     if type(target) ~= "table" then
@@ -33,7 +33,7 @@ local function copyMissing(target, defaults)
     return target
 end
 
-local function legacyNumber(value)
+local function nonNegativeNumber(value)
     local number = tonumber(value)
     if number and number >= 0 then
         return number
@@ -41,46 +41,9 @@ local function legacyNumber(value)
     return 0
 end
 
-local function migrateLegacyDatabase(database)
-    local legacyKills = legacyNumber(database.kills)
-    local legacyGold = legacyNumber(database.gold)
-    local legacySilver = legacyNumber(database.silver)
-    local legacyCopper = legacyNumber(database.copper)
-    local legacyMoneyCopper = (legacyGold * 10000) + (legacySilver * 100) + legacyCopper
-
-    database.totals = database.totals or {}
-    database.totals.kills = legacyNumber(database.totals.kills) + legacyKills
-    database.totals.moneyCopper = legacyNumber(database.totals.moneyCopper) + legacyMoneyCopper
-    database.totals.moneySpentCopper = legacyNumber(database.totals.moneySpentCopper)
-
-    database.session = database.session or {}
-    database.session.kills = legacyNumber(database.session.kills) + legacyKills
-    database.session.moneyCopper = legacyNumber(database.session.moneyCopper) + legacyMoneyCopper
-    database.session.moneySpentCopper = legacyNumber(database.session.moneySpentCopper)
-
-    database.settings = database.settings or {}
-    if type(database.settingsKeys) == "table" then
-        for key, value in pairs(database.settingsKeys) do
-            if type(value) == "boolean" then
-                database.settings[key] = value
-            end
-        end
-    end
-
-    database.kills = nil
-    database.gold = nil
-    database.silver = nil
-    database.copper = nil
-    database.settingsKeys = nil
-end
-
 local function initializeDatabase()
     XPGoldDB = XPGoldDB or {}
-
-    local currentVersion = legacyNumber(XPGoldDB.schemaVersion)
-    if currentVersion < DATABASE_VERSION then
-        migrateLegacyDatabase(XPGoldDB)
-    end
+    XPGoldDB.schemaVersion = DATABASE_VERSION
 
     XPGoldDB = copyMissing(XPGoldDB, {
         schemaVersion = DATABASE_VERSION,
@@ -121,33 +84,31 @@ local function initializeDatabase()
         },
     })
 
-    XPGoldDB.schemaVersion = DATABASE_VERSION
-
     for _, sectionName in ipairs({ "totals", "session", "settings", "framePositions" }) do
         if type(XPGoldDB[sectionName]) ~= "table" then
             XPGoldDB[sectionName] = {}
         end
     end
 
-    XPGoldDB.totals.kills = legacyNumber(XPGoldDB.totals.kills)
-    XPGoldDB.totals.moneyCopper = legacyNumber(XPGoldDB.totals.moneyCopper)
-    XPGoldDB.totals.moneySpentCopper = legacyNumber(XPGoldDB.totals.moneySpentCopper)
-    XPGoldDB.totals.xp = legacyNumber(XPGoldDB.totals.xp)
+    XPGoldDB.totals.kills = nonNegativeNumber(XPGoldDB.totals.kills)
+    XPGoldDB.totals.moneyCopper = nonNegativeNumber(XPGoldDB.totals.moneyCopper)
+    XPGoldDB.totals.moneySpentCopper = nonNegativeNumber(XPGoldDB.totals.moneySpentCopper)
+    XPGoldDB.totals.xp = nonNegativeNumber(XPGoldDB.totals.xp)
 
-    XPGoldDB.session.startedAt = legacyNumber(XPGoldDB.session.startedAt)
+    XPGoldDB.session.startedAt = nonNegativeNumber(XPGoldDB.session.startedAt)
     if XPGoldDB.session.startedAt == 0 then
         XPGoldDB.session.startedAt = time()
     end
-    XPGoldDB.session.goldStartedAt = legacyNumber(XPGoldDB.session.goldStartedAt)
+    XPGoldDB.session.goldStartedAt = nonNegativeNumber(XPGoldDB.session.goldStartedAt)
     if XPGoldDB.session.goldStartedAt == 0 then
         XPGoldDB.session.goldStartedAt = time()
     end
-    XPGoldDB.session.kills = legacyNumber(XPGoldDB.session.kills)
-    XPGoldDB.session.moneyCopper = legacyNumber(XPGoldDB.session.moneyCopper)
-    XPGoldDB.session.moneySpentCopper = legacyNumber(XPGoldDB.session.moneySpentCopper)
-    XPGoldDB.session.xp = legacyNumber(XPGoldDB.session.xp)
-    XPGoldDB.session.xpThisLevel = legacyNumber(XPGoldDB.session.xpThisLevel)
-    XPGoldDB.session.startingLevel = legacyNumber(XPGoldDB.session.startingLevel)
+    XPGoldDB.session.kills = nonNegativeNumber(XPGoldDB.session.kills)
+    XPGoldDB.session.moneyCopper = nonNegativeNumber(XPGoldDB.session.moneyCopper)
+    XPGoldDB.session.moneySpentCopper = nonNegativeNumber(XPGoldDB.session.moneySpentCopper)
+    XPGoldDB.session.xp = nonNegativeNumber(XPGoldDB.session.xp)
+    XPGoldDB.session.xpThisLevel = nonNegativeNumber(XPGoldDB.session.xpThisLevel)
+    XPGoldDB.session.startingLevel = nonNegativeNumber(XPGoldDB.session.startingLevel)
     if XPGoldDB.session.startingLevel == 0 then
         XPGoldDB.session.startingLevel = XPGoldGained.API and XPGoldGained.API.GetUnitLevel() or 0
     end

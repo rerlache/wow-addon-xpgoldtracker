@@ -18,6 +18,6 @@ UI/Controls.lua
 Tracking.lua
 SlashCommands.lua
 XPGoldGained.lua
+UI/Settings.lua
 UI/GoldFrame.lua
 UI/XPFrame.lua
-UI/Settings.lua

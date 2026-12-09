@@ -124,16 +124,6 @@ function Addon.UI.CreatePanel(frameName, width, height, titleText, showTitleBar)
         self:StopMovingOrSizing()
     end)
 
-    frame.borders = {}
-
-    function frame:ApplyFrameStyle()
-        frame.background:SetColorTexture(0.08, 0.08, 0.10, 0.96)
-        if frame.showTitleBar then
-            frame.borderTop:SetColorTexture(0.16, 0.16, 0.20, 1)
-            frame.title:SetTextColor(1.0, 1.0, 1.0, 1)
-        end
-    end
-
     return frame
 end
 
