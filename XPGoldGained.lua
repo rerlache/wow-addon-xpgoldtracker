@@ -93,17 +93,6 @@ local function eventHandler(event, ...)
         Addon.Database.SetData("session", "xpThisLevel", 0)
         Addon.PlayedTime.levelFallbackAt = time()
         setXPBaseline()
-    elseif event == "COMBAT_LOG_EVENT_UNFILTERED" then
-        local eventType
-        local sourceGUID
-        if Addon.API and Addon.API.GetCombatLogEvent then
-            eventType, sourceGUID = Addon.API.GetCombatLogEvent()
-        end
-        if eventType == "PARTY_KILL"
-            and Addon.Database.GetSetting("enableKillTracking")
-        then
-            if Addon.Tracking then Addon.Tracking.TrackKill() end
-        end
     elseif event == "PLAYER_MONEY" then
         if Addon.Database.GetSetting("enableGoldTracking") then
             if Addon.Tracking then Addon.Tracking.TrackMoney() end
@@ -117,19 +106,31 @@ local function eventHandler(event, ...)
     Addon.RefreshAll()
 end
 
-for _, eventName in ipairs({
-    "PLAYER_LOGIN",
-    "PLAYER_ENTERING_WORLD",
-    "COMBAT_LOG_EVENT_UNFILTERED",
-    "PLAYER_MONEY",
-    "PLAYER_XP_UPDATE",
-    "PLAYER_LEVEL_UP",
-    "TIME_PLAYED_MSG",
-}) do
-    if Addon.Events and Addon.Events.Register then
-        Addon.Events.Register(eventName, eventHandler)
+setMoneyBaseline()
+setXPBaseline()
+
+local pollingFrame = CreateFrame("Frame", "XPGGoldPollingFrame", UIParent)
+local pollingElapsed = 0
+pollingFrame:SetScript("OnUpdate", function(_, elapsed)
+    pollingElapsed = pollingElapsed + elapsed
+    if pollingElapsed < 1 then
+        return
     end
-end
+
+    pollingElapsed = 0
+
+    if Addon.Tracking then
+        Addon.Tracking.TrackMoney()
+        Addon.Tracking.TrackXP()
+    end
+
+    if Addon.UI then
+        Addon.UI.ApplyFrameVisibility(Addon.UI.GoldFrame, "showGoldFrame")
+        Addon.UI.ApplyFrameVisibility(Addon.UI.XPFrame, "showXPFrame")
+    end
+
+    Addon.RefreshAll()
+end)
 
 print("XP and Gold Gained loaded. Use /xgg ? for commands.")
-print("XPGoldGained DEBUG: core startup complete")
+print("XPGoldGained DEBUG: protected event registration disabled; polling enabled")

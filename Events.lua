@@ -46,23 +46,8 @@ function Events.Register(eventName, handler)
     table.insert(handlers[eventName], handler)
 
     if not registeredEvents[eventName] then
-        local registered = false
-
-        if frame and type(frame.RegisterEvent) == "function" then
-            print("XPGoldGained DEBUG: registering event=" .. tostring(eventName) .. " with frame=" .. tostring(frame:GetName()))
-            if Addon.API and type(Addon.API.RegisterEvent) == "function" then
-                local ok, result = pcall(Addon.API.RegisterEvent, frame, eventName)
-                registered = ok and result ~= false
-            else
-                registered = pcall(frame.RegisterEvent, frame, eventName)
-                print("XPGoldGained DEBUG: event registration result=" .. tostring(registered) .. " event=" .. tostring(eventName))
-            end
-        end
-
-        registeredEvents[eventName] = registered
-        if not registered then
-            print("XPGoldGained DEBUG: skipping unsupported event=" .. tostring(eventName))
-        end
+        registeredEvents[eventName] = true
+        print("XPGoldGained DEBUG: event handler stored without protected registration=" .. tostring(eventName))
     end
 
     return true
