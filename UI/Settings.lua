@@ -32,8 +32,7 @@ local settingsFrame = nil
 local settingsCreated = false
 
 local function CreateFallbackSettingsFrame()
-    local fallback = CreateFrame("Frame", "XPGoldGainedSettingsFallback", UIParent)
-    fallback:SetSize(520, 220)
+    local fallback = Addon.UI.CreateClassicBox("XPGoldGainedSettingsFallback", 520, 220)
     fallback:SetPoint("CENTER")
     fallback:EnableMouse(true)
     fallback:SetMovable(true)
@@ -45,10 +44,6 @@ local function CreateFallbackSettingsFrame()
             Addon.UI.SaveFramePosition("settings", self)
         end
     end)
-
-    fallback.background = fallback:CreateTexture(nil, "BACKGROUND")
-    fallback.background:SetAllPoints()
-    fallback.background:SetColorTexture(0.08, 0.08, 0.10, 0.96)
 
     fallback.title = fallback:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     fallback.title:SetPoint("TOP", 0, -18)
@@ -66,6 +61,10 @@ local function CreateFallbackSettingsFrame()
         fallback:Hide()
     end)
 
+    if fallback.SetBackdropColor then
+        pcall(fallback.SetBackdropColor, fallback, 0.08, 0.08, 0.10, 0.96)
+    end
+
     fallback:Hide()
     return fallback
 end
@@ -77,10 +76,28 @@ local function BuildSettingsFrame()
 
     settingsCreated = true
     local ok, err = pcall(function()
-        settingsFrame = Addon.UI.CreatePanel("XPGoldGainedSettingsFrame", 520, 680, "XP and Gold Gained Settings")
+        local created
+        created, settingsFrame = pcall(CreateFrame, "Frame", "XPGoldGainedSettingsFrame", UIParent, "PortraitFrameTemplate")
+        if not created or not settingsFrame then
+            settingsFrame = CreateFrame("Frame", "XPGoldGainedSettingsFrame", UIParent)
+        end
+
+        settingsFrame:SetSize(400, 450)
         settingsFrame:SetPoint("CENTER")
-        Addon.UI.ConfigureMovableFrame("settings", settingsFrame)
         settingsFrame:Hide()
+
+        if settingsFrame.SetTitle then
+            pcall(settingsFrame.SetTitle, settingsFrame, "XP and Gold Gained")
+        end
+        if settingsFrame.SetPortraitToAsset then
+            pcall(settingsFrame.SetPortraitToAsset, settingsFrame, "Interface\\Icons\\INV_Misc_Gear_01")
+        end
+
+        settingsFrame:SetMovable(true)
+        settingsFrame:EnableMouse(true)
+        settingsFrame:RegisterForDrag("LeftButton")
+        settingsFrame:SetScript("OnDragStart", settingsFrame.StartMoving)
+        settingsFrame:SetScript("OnDragStop", settingsFrame.StopMovingOrSizing)
 
         local function CreateSectionHeader(text, yOffset)
             local header = settingsFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")

@@ -112,7 +112,7 @@ xpFrame:SetScript("OnUpdate", function(_, elapsed)
     end
 end)
 
-Addon.UI.ApplyFrameVisibility(xpFrame, "showXPFrame")
+Addon.UI.ConfigurePersistentVisibility(xpFrame, "showXPFrame")
 
 Addon.UI.XPFrame = xpFrame
 Addon.UI.ApplyXPFrameSettings()

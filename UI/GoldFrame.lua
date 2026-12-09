@@ -58,12 +58,6 @@ function Addon.UI.RefreshGoldFrame()
     end
 
     local now = time()
-    if not played.receivedAt and (not played.requestedAt or now - played.requestedAt >= 10) then
-        played.requestedAt = now
-        if Addon.API and Addon.API.RequestPlayedTime then
-            Addon.API.RequestPlayedTime()
-        end
-    end
 
     if played.totalBase and played.levelBase and played.receivedAt then
         local sinceRequest = now - played.receivedAt
@@ -112,6 +106,6 @@ goldFrame:SetScript("OnUpdate", function(_, elapsed)
 end)
 
 Addon.UI.GoldFrame = goldFrame
-Addon.UI.ApplyFrameVisibility(goldFrame, "showGoldFrame")
+Addon.UI.ConfigurePersistentVisibility(goldFrame, "showGoldFrame")
 Addon.UI.ApplyGoldFrameSettings()
 Addon.UI.RefreshGoldFrame()

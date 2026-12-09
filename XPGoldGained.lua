@@ -4,22 +4,14 @@ Addon.PlayedTime = Addon.PlayedTime or {}
 Addon.PlayedTime.levelFallbackAt = Addon.PlayedTime.levelFallbackAt or time()
 
 local function requestPlayedTime()
-    local now = time()
-    if not Addon.PlayedTime.requestedAt or now - Addon.PlayedTime.requestedAt >= 5 then
-        Addon.PlayedTime.requestedAt = now
+    if Addon.PlayedTime.requestPending or Addon.PlayedTime.receivedAt then
+        return
+    end
 
-        if Addon.API and Addon.API.GetPlayedTime then
-            local totalTime, levelTime = Addon.API.GetPlayedTime()
-            if totalTime and levelTime then
-                Addon.PlayedTime.totalBase = totalTime
-                Addon.PlayedTime.levelBase = levelTime
-                Addon.PlayedTime.receivedAt = now
-            end
-        end
+    Addon.PlayedTime.requestPending = true
 
-        if Addon.API and Addon.API.RequestPlayedTime then
-            Addon.API.RequestPlayedTime()
-        end
+    if Addon.API and Addon.API.RequestPlayedTime then
+        Addon.API.RequestPlayedTime()
     end
 end
 
@@ -85,11 +77,16 @@ local function eventHandler(event, ...)
         Addon.PlayedTime.totalBase = tonumber(totalTime) or 0
         Addon.PlayedTime.levelBase = tonumber(levelTime) or 0
         Addon.PlayedTime.receivedAt = time()
+        Addon.PlayedTime.requestPending = false
     elseif event == "PLAYER_LOGIN" then
         Addon.Database.ResetSession()
         Addon.PlayedTime.levelFallbackAt = time()
         setMoneyBaseline()
         setXPBaseline()
+        if Addon.UI then
+            Addon.UI.ApplyFrameVisibility(Addon.UI.GoldFrame, "showGoldFrame")
+            Addon.UI.ApplyFrameVisibility(Addon.UI.XPFrame, "showXPFrame")
+        end
         requestPlayedTime()
     elseif event == "PLAYER_ENTERING_WORLD" then
         if not Addon.PlayedTime.levelFallbackAt then
@@ -97,12 +94,14 @@ local function eventHandler(event, ...)
         end
         setMoneyBaseline()
         setXPBaseline()
-        requestPlayedTime()
+        if Addon.UI then
+            Addon.UI.ApplyFrameVisibility(Addon.UI.GoldFrame, "showGoldFrame")
+            Addon.UI.ApplyFrameVisibility(Addon.UI.XPFrame, "showXPFrame")
+        end
     elseif event == "PLAYER_LEVEL_UP" then
         Addon.Database.SetData("session", "xpThisLevel", 0)
         Addon.PlayedTime.levelFallbackAt = time()
         setXPBaseline()
-        requestPlayedTime()
     elseif event == "COMBAT_LOG_EVENT_UNFILTERED" then
         local eventType
         local sourceGUID

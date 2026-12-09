@@ -66,8 +66,8 @@ function Addon.UI.ApplyFontSize(frame, fontSize)
 end
 
 function Addon.UI.CreatePanel(frameName, width, height, titleText, showTitleBar)
-    local frame = CreateFrame("Frame", frameName, UIParent)
-    frame:SetSize(width, height)
+    local frame = Addon.UI.CreateClassicBox(frameName, width, height)
+
     frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     frame:EnableMouse(true)
     frame:SetMovable(true)
@@ -76,7 +76,7 @@ function Addon.UI.CreatePanel(frameName, width, height, titleText, showTitleBar)
 
     frame.background = frame:CreateTexture(nil, "BACKGROUND")
     frame.background:SetAllPoints()
-    frame.background:SetColorTexture(0.08, 0.08, 0.10, 0.96)
+    frame.background:SetColorTexture(0.08, 0.08, 0.10, 0)
 
     frame.showTitleBar = showTitleBar ~= false
 
@@ -115,6 +115,12 @@ function Addon.UI.CreatePanel(frameName, width, height, titleText, showTitleBar)
     function frame:SetBackgroundAlpha(alpha)
         alpha = math.max(0, math.min(1, tonumber(alpha) or 0.6))
         frame.background:SetAlpha(alpha)
+        if frame.SetBackdropColor then
+            pcall(frame.SetBackdropColor, frame, 0.08, 0.08, 0.10, alpha)
+        end
+        if frame.SetBackdropBorderColor then
+            pcall(frame.SetBackdropBorderColor, frame, 0.16, 0.16, 0.20, alpha)
+        end
     end
 
     frame:SetScript("OnDragStart", function(self)
@@ -123,6 +129,36 @@ function Addon.UI.CreatePanel(frameName, width, height, titleText, showTitleBar)
     frame:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
     end)
+
+    return frame
+end
+
+function Addon.UI.CreateClassicBox(frameName, width, height)
+    local ok, frame = pcall(CreateFrame, "Frame", frameName, UIParent, "BackdropTemplate")
+    if not ok or not frame then
+        frame = CreateFrame("Frame", frameName, UIParent)
+    end
+
+    frame:SetSize(width, height)
+    frame:SetPoint("CENTER")
+
+    if frame.SetBackdrop then
+        pcall(frame.SetBackdrop, frame, {
+            bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+            edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+            tile = true,
+            tileSize = 32,
+            edgeSize = 32,
+            insets = { left = 11, right = 12, top = 12, bottom = 11 },
+        })
+    end
+
+    frame:SetMovable(true)
+    frame:EnableMouse(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetClampedToScreen(true)
+    frame:SetScript("OnDragStart", frame.StartMoving)
+    frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
 
     return frame
 end
@@ -160,4 +196,20 @@ function Addon.UI.ApplyFrameVisibility(frame, settingKey)
     else
         frame:Hide()
     end
+end
+
+function Addon.UI.ConfigurePersistentVisibility(frame, settingKey)
+    if not frame or not settingKey then
+        return
+    end
+
+    frame:HookScript("OnShow", function()
+        Addon.Database.SetSetting(settingKey, true)
+    end)
+
+    frame:HookScript("OnHide", function()
+        Addon.Database.SetSetting(settingKey, false)
+    end)
+
+    Addon.UI.ApplyFrameVisibility(frame, settingKey)
 end
