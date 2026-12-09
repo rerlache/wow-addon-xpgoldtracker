@@ -2,16 +2,8 @@ local Addon = XPGoldGained
 
 local goldFrame = Addon.UI.CreatePanel("XPGoldGainedGoldFrame", 320, 260, nil, false)
 goldFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-if not Addon.UI.RestoreFramePosition("gold", goldFrame) then
-    Addon.UI.RestoreFramePosition("main", goldFrame)
-end
-
 goldFrame:ApplyFrameStyle()
-
-goldFrame:EnableMouse(true)
-goldFrame:SetMovable(true)
-goldFrame:RegisterForDrag("LeftButton")
-goldFrame:SetClampedToScreen(true)
+Addon.UI.ConfigureMovableFrame("gold", goldFrame, "main")
 
 goldFrame.playerName = goldFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 goldFrame.playerName:SetPoint("TOPLEFT", goldFrame, "TOPLEFT", 15, -35)
@@ -66,13 +58,6 @@ function Addon.UI.RefreshGoldFrame()
     end
 end
 
-goldFrame:SetScript("OnDragStart", function(self)
-    self:StartMoving()
-end)
-goldFrame:SetScript("OnDragStop", function(self)
-    self:StopMovingOrSizing()
-    Addon.UI.SaveFramePosition("gold", self)
-end)
 goldFrame:SetScript("OnShow", function()
     local ok, err = pcall(Addon.UI.RefreshGoldFrame)
     if not ok then
@@ -108,10 +93,6 @@ goldFrame:SetScript("OnUpdate", function(_, elapsed)
 end)
 
 Addon.UI.GoldFrame = goldFrame
-if Addon.Database.GetSetting("showGoldFrame") then
-    goldFrame:Show()
-else
-    goldFrame:Hide()
-end
+Addon.UI.ApplyFrameVisibility(goldFrame, "showGoldFrame")
 Addon.UI.ApplyGoldFrameSettings()
 Addon.UI.RefreshGoldFrame()

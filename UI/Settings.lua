@@ -30,19 +30,8 @@ local settings = {
 
 local settingsFrame = Addon.UI.CreatePanel("XPGoldGainedSettingsFrame", 520, 680, "XP and Gold Gained Settings")
 settingsFrame:SetPoint("CENTER")
-Addon.UI.RestoreFramePosition("settings", settingsFrame)
+Addon.UI.ConfigureMovableFrame("settings", settingsFrame)
 settingsFrame:Hide()
-settingsFrame:EnableMouse(true)
-settingsFrame:SetMovable(true)
-settingsFrame:RegisterForDrag("LeftButton")
-
-settingsFrame:SetScript("OnDragStart", function(self)
-    self:StartMoving()
-end)
-settingsFrame:SetScript("OnDragStop", function(self)
-    self:StopMovingOrSizing()
-    Addon.UI.SaveFramePosition("settings", self)
-end)
 
 local function CreateSectionHeader(text, yOffset)
     local header = settingsFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")

@@ -70,19 +70,9 @@ local function eventHandler(event, ...)
     elseif event == "PLAYER_ENTERING_WORLD" then
         setMoneyBaseline()
         setXPBaseline()
-        if XPGoldGainedGoldFrame then
-            if Addon.Database.GetSetting("showGoldFrame") then
-                XPGoldGainedGoldFrame:Show()
-            else
-                XPGoldGainedGoldFrame:Hide()
-            end
-        end
-        if XPGoldGainedXPFrame then
-            if Addon.Database.GetSetting("showXPFrame") then
-                XPGoldGainedXPFrame:Show()
-            else
-                XPGoldGainedXPFrame:Hide()
-            end
+        if Addon.UI then
+            Addon.UI.ApplyFrameVisibility(Addon.UI.GoldFrame, "showGoldFrame")
+            Addon.UI.ApplyFrameVisibility(Addon.UI.XPFrame, "showXPFrame")
         end
     elseif event == "PLAYER_LEVEL_UP" then
         XPGoldDB.session.xpThisLevel = 0

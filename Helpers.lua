@@ -411,3 +411,38 @@ function Addon.UI.CreatePanel(frameName, width, height, titleText, showTitleBar)
 
     return frame
 end
+
+function Addon.UI.ConfigureMovableFrame(frameName, frame, fallbackName)
+    if not frame or not frame.SetMovable then
+        return
+    end
+
+    frame:SetMovable(true)
+    frame:SetClampedToScreen(true)
+    frame:RegisterForDrag("LeftButton")
+
+    if not Addon.UI.RestoreFramePosition(frameName, frame) and fallbackName then
+        Addon.UI.RestoreFramePosition(fallbackName, frame)
+    end
+
+    frame:SetScript("OnDragStart", function(self)
+        self:StartMoving()
+    end)
+
+    frame:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        Addon.UI.SaveFramePosition(frameName, self)
+    end)
+end
+
+function Addon.UI.ApplyFrameVisibility(frame, settingKey)
+    if not frame or not settingKey then
+        return
+    end
+
+    if Addon.Database.GetSetting(settingKey) then
+        frame:Show()
+    else
+        frame:Hide()
+    end
+end

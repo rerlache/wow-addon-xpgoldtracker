@@ -2,19 +2,9 @@ local Addon = XPGoldGained
 
 local xpFrame = Addon.UI.CreatePanel("XPGoldGainedXPFrame", 600, 120, nil, false)
 xpFrame:SetPoint("CENTER", UIParent, "CENTER", 300, 0)
-Addon.UI.RestoreFramePosition("xp", xpFrame)
-xpFrame:EnableMouse(true)
-xpFrame:SetMovable(true)
-xpFrame:RegisterForDrag("LeftButton")
+Addon.UI.ConfigureMovableFrame("xp", xpFrame)
 xpFrame:SetClampedToScreen(true)
 
-xpFrame:SetScript("OnDragStart", function(self)
-    self:StartMoving()
-end)
-xpFrame:SetScript("OnDragStop", function(self)
-    self:StopMovingOrSizing()
-    Addon.UI.SaveFramePosition("xp", self)
-end)
 xpFrame:SetScript("OnShow", function()
     local ok, err = pcall(Addon.UI.RefreshXPFrame)
     if not ok then
@@ -122,11 +112,7 @@ xpFrame:SetScript("OnUpdate", function(_, elapsed)
     end
 end)
 
-if Addon.Database.GetSetting("showXPFrame") then
-    xpFrame:Show()
-else
-    xpFrame:Hide()
-end
+Addon.UI.ApplyFrameVisibility(xpFrame, "showXPFrame")
 
 xpFrame:ApplyFrameStyle()
 Addon.UI.XPFrame = xpFrame
