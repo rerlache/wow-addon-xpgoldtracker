@@ -133,7 +133,6 @@ for _, eventName in ipairs({
     "PLAYER_MONEY",
     "PLAYER_XP_UPDATE",
     "PLAYER_LEVEL_UP",
-    "TIME_PLAYED_MSG",
     "ADDON_ACTION_BLOCKED",
     "ADDON_ACTION_FORBIDDEN",
 }) do
@@ -143,3 +142,4 @@ for _, eventName in ipairs({
 end
 
 print("XP and Gold Gained loaded. Use /xgg ? for commands.")
+print("XPGoldGained DEBUG: core startup complete")

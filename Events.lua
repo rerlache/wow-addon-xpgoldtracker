@@ -26,6 +26,7 @@ local function callHandlers(eventName, ...)
 end
 
 frame:SetScript("OnEvent", function(_, eventName, ...)
+    print("XPGoldGained DEBUG: received event=" .. tostring(eventName))
     callHandlers(eventName, ...)
 end)
 
