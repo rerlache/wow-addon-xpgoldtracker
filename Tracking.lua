@@ -10,10 +10,7 @@ Tracking.lastPlayerXPMax = nil
 Tracking.lastPlayerLevel = nil
 
 local function getMoney()
-    if Addon.API and Addon.API.GetMoney then
-        return Addon.API.GetMoney()
-    end
-    return 0
+    return Addon.API.GetMoney()
 end
 
 function Tracking.SetMoneyBaseline()
@@ -21,15 +18,9 @@ function Tracking.SetMoneyBaseline()
 end
 
 function Tracking.SetXPBaseline()
-    if Addon.API then
-        Tracking.lastPlayerXP = Addon.API.GetUnitXP()
-        Tracking.lastPlayerXPMax = Addon.API.GetUnitXPMax()
-        Tracking.lastPlayerLevel = Addon.API.GetUnitLevel()
-    else
-        Tracking.lastPlayerXP = UnitXP and UnitXP("player") or 0
-        Tracking.lastPlayerXPMax = UnitXPMax and UnitXPMax("player") or 0
-        Tracking.lastPlayerLevel = UnitLevel and UnitLevel("player") or 0
-    end
+    Tracking.lastPlayerXP = Addon.API.GetUnitXP()
+    Tracking.lastPlayerXPMax = Addon.API.GetUnitXPMax()
+    Tracking.lastPlayerLevel = Addon.API.GetUnitLevel()
 end
 
 function Tracking.TrackMoney()
@@ -38,12 +29,12 @@ function Tracking.TrackMoney()
     if Tracking.lastMoney then
         if currentMoney > Tracking.lastMoney then
             local gainedCopper = currentMoney - Tracking.lastMoney
-            XPGoldDB.totals.moneyCopper = (XPGoldDB.totals.moneyCopper or 0) + gainedCopper
-            XPGoldDB.session.moneyCopper = (XPGoldDB.session.moneyCopper or 0) + gainedCopper
+            Addon.Database.AddData("totals", "moneyCopper", gainedCopper)
+            Addon.Database.AddData("session", "moneyCopper", gainedCopper)
         elseif currentMoney < Tracking.lastMoney then
             local spentCopper = Tracking.lastMoney - currentMoney
-            XPGoldDB.totals.moneySpentCopper = (XPGoldDB.totals.moneySpentCopper or 0) + spentCopper
-            XPGoldDB.session.moneySpentCopper = (XPGoldDB.session.moneySpentCopper or 0) + spentCopper
+            Addon.Database.AddData("totals", "moneySpentCopper", spentCopper)
+            Addon.Database.AddData("session", "moneySpentCopper", spentCopper)
         end
     end
 
@@ -56,9 +47,9 @@ function Tracking.TrackXP()
         return
     end
 
-    local currentXP = Addon.API and Addon.API.GetUnitXP() or (UnitXP and UnitXP("player") or 0)
-    local currentXPMax = Addon.API and Addon.API.GetUnitXPMax() or (UnitXPMax and UnitXPMax("player") or 0)
-    local currentLevel = Addon.API and Addon.API.GetUnitLevel() or (UnitLevel and UnitLevel("player") or 0)
+    local currentXP = Addon.API.GetUnitXP()
+    local currentXPMax = Addon.API.GetUnitXPMax()
+    local currentLevel = Addon.API.GetUnitLevel()
     local gainedXP = 0
     local leveledUp = Tracking.lastPlayerLevel and currentLevel > Tracking.lastPlayerLevel or false
 
@@ -67,17 +58,19 @@ function Tracking.TrackXP()
             and math.max(0, Tracking.lastPlayerXPMax - Tracking.lastPlayerXP)
             or 0
         gainedXP = beforeLevelXP + currentXP
-        XPGoldDB.session.xpThisLevel = 0
+        Addon.Database.SetData("session", "xpThisLevel", 0)
     elseif Tracking.lastPlayerXP then
         gainedXP = math.max(0, currentXP - Tracking.lastPlayerXP)
     end
 
     if gainedXP > 0 then
-        XPGoldDB.totals.xp = (XPGoldDB.totals.xp or 0) + gainedXP
-        XPGoldDB.session.xp = (XPGoldDB.session.xp or 0) + gainedXP
-        XPGoldDB.session.xpThisLevel = leveledUp
-            and currentXP
-            or (XPGoldDB.session.xpThisLevel or 0) + gainedXP
+        Addon.Database.AddData("totals", "xp", gainedXP)
+        Addon.Database.AddData("session", "xp", gainedXP)
+        Addon.Database.SetData(
+            "session",
+            "xpThisLevel",
+            leveledUp and currentXP or (Addon.Database.GetData("session", "xpThisLevel") or 0) + gainedXP
+        )
     end
 
     Tracking.lastPlayerXP = currentXP
@@ -86,8 +79,8 @@ function Tracking.TrackXP()
 end
 
 function Tracking.TrackKill()
-    XPGoldDB.totals.kills = (XPGoldDB.totals.kills or 0) + 1
-    XPGoldDB.session.kills = (XPGoldDB.session.kills or 0) + 1
+    Addon.Database.AddData("totals", "kills", 1)
+    Addon.Database.AddData("session", "kills", 1)
 end
 
 function Tracking.ResetSessionBaselines()

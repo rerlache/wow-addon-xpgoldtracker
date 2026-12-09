@@ -17,19 +17,17 @@ function Addon.UI.SaveFramePosition(frameName, frame)
         relativeToName = relativeTo:GetName()
     end
 
-    XPGoldDB.framePositions = XPGoldDB.framePositions or {}
-    XPGoldDB.framePositions[frameName] = {
+    Addon.Database.SetFramePosition(frameName, {
         point = point,
         relativeTo = relativeToName or "UIParent",
         relativePoint = relativePoint,
         offsetX = offsetX or 0,
         offsetY = offsetY or 0,
-    }
+    })
 end
 
 function Addon.UI.RestoreFramePosition(frameName, frame)
-    XPGoldDB.framePositions = XPGoldDB.framePositions or {}
-    local position = XPGoldDB.framePositions[frameName]
+    local position = Addon.Database.GetFramePosition(frameName)
     if not position or type(position) ~= "table" then
         return false
     end

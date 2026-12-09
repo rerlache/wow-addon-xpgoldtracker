@@ -125,15 +125,6 @@ if Addon.Events and Addon.Events.Register then
             RegisterSettingsPanel()
         end
     end)
-else
-    local settingsEventFrame = CreateFrame("Frame", "XPGSettingsEventListener", UIParent)
-    pcall(settingsEventFrame.RegisterEvent, settingsEventFrame, "PLAYER_LOGIN")
-    settingsEventFrame:SetScript("OnEvent", function(_, event)
-        if event == "PLAYER_LOGIN" then
-            CreateSettingsCheckboxes()
-            RegisterSettingsPanel()
-        end
-    end)
 end
 
 Addon.UI.SettingsFrame = settingsFrame

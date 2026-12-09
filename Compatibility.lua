@@ -87,3 +87,30 @@ function API.RegisterOptions(settingsFrame)
 
     return false
 end
+
+function API.GetPlayerName()
+    if type(UnitName) ~= "function" then
+        return "Unknown"
+    end
+    local ok, name = pcall(UnitName, "player")
+    return ok and tostring(name or "Unknown") or "Unknown"
+end
+
+function API.GetUnitGUID()
+    if type(UnitGUID) ~= "function" then
+        return nil
+    end
+    local ok, guid = pcall(UnitGUID, "player")
+    return ok and guid or nil
+end
+
+function API.GetCombatLogEvent()
+    if type(CombatLogGetCurrentEventInfo) ~= "function" then
+        return nil
+    end
+    local ok, _, eventType, _, sourceGUID = pcall(CombatLogGetCurrentEventInfo)
+    if ok then
+        return eventType, sourceGUID
+    end
+    return nil
+end

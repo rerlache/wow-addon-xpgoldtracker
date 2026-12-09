@@ -37,16 +37,16 @@ xpFrame.remainingXPText = xpFrame.xpBar:CreateFontString(nil, "OVERLAY", "GameFo
 xpFrame.remainingXPText:SetPoint("RIGHT", xpFrame.xpBar, "RIGHT", -6, 0)
 
 function Addon.UI.ApplyXPFrameSettings()
-    local width = XPGoldDB.settings.xpFrameWidth or 600
-    local height = XPGoldDB.settings.xpFrameHeight or 120
-    local fontSize = XPGoldDB.settings.xpFontSize or 12
+    local width = Addon.Database.GetSetting("xpFrameWidth") or 600
+    local height = Addon.Database.GetSetting("xpFrameHeight") or 120
+    local fontSize = Addon.Database.GetSetting("xpFontSize") or 12
 
     width = math.max(300, math.min(600, tonumber(width) or 600))
     height = math.max(80, math.min(300, tonumber(height) or 120))
     fontSize = math.max(8, math.min(20, tonumber(fontSize) or 12))
 
     xpFrame:SetSize(width, height)
-    local transparency = XPGoldDB.settings.xpFrameTransparency or 100
+    local transparency = Addon.Database.GetSetting("xpFrameTransparency") or 100
     xpFrame:SetBackgroundAlpha((100 - transparency) / 100)
     xpFrame.xpBar:SetSize(width - 30, 30)
     Addon.UI.ApplyFontSize(xpFrame, fontSize)
@@ -69,12 +69,12 @@ function Addon.UI.RefreshXPFrame()
         return
     end
 
-    local elapsed = time() - (XPGoldDB.session.startedAt or time())
-    xpFrame.levelText:SetText(tostring(Addon.API and Addon.API.GetUnitLevel() or 0))
+    local elapsed = time() - ((Addon.Database.GetData("session", "startedAt") or time()))
+    xpFrame.levelText:SetText(tostring(Addon.API.GetUnitLevel()))
     xpFrame.durationText:SetText("Session Duration: " .. Addon.Formatting.Duration(elapsed))
 
-    local currentXP = Addon.API and Addon.API.GetUnitXP() or 0
-    local requiredXP = Addon.API and Addon.API.GetUnitXPMax() or 0
+    local currentXP = Addon.API.GetUnitXP()
+    local requiredXP = Addon.API.GetUnitXPMax()
 
     if requiredXP and requiredXP > 0 then
         local xpRemaining = math.max(0, requiredXP - currentXP)
@@ -84,7 +84,7 @@ function Addon.UI.RefreshXPFrame()
         local ratio = math.max(0, math.min(1, currentXP / requiredXP))
         xpFrame.xpBar.fill:SetSize(xpFrame.xpBar:GetWidth() * ratio, 30)
 
-        local xpPerHour = elapsed > 0 and (XPGoldDB.session.xp or 0) / elapsed * 3600 or 0
+        local xpPerHour = elapsed > 0 and (Addon.Database.GetData("session", "xp") or 0) / elapsed * 3600 or 0
         if xpRemaining == 0 then
             xpFrame.etaText:SetText("Time to Level Up: 00h 00m")
         elseif xpPerHour > 0 then

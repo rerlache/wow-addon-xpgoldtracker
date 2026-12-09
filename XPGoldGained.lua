@@ -75,7 +75,7 @@ local function eventHandler(event, ...)
             Addon.UI.ApplyFrameVisibility(Addon.UI.XPFrame, "showXPFrame")
         end
     elseif event == "PLAYER_LEVEL_UP" then
-        XPGoldDB.session.xpThisLevel = 0
+        Addon.Database.SetData("session", "xpThisLevel", 0)
         setXPBaseline()
         if Addon.API and Addon.API.RequestPlayedTime then
             Addon.API.RequestPlayedTime()
@@ -83,15 +83,10 @@ local function eventHandler(event, ...)
     elseif event == "COMBAT_LOG_EVENT_UNFILTERED" then
         local eventType
         local sourceGUID
-        if CombatLogGetCurrentEventInfo then
-            local ok, _, combatEventType, _, combatSourceGUID = pcall(CombatLogGetCurrentEventInfo)
-            if ok then
-                eventType = combatEventType
-                sourceGUID = combatSourceGUID
-            end
+        if Addon.API and Addon.API.GetCombatLogEvent then
+            eventType, sourceGUID = Addon.API.GetCombatLogEvent()
         end
         if eventType == "PARTY_KILL"
-            and (not UnitGUID or sourceGUID == UnitGUID("player"))
             and Addon.Database.GetSetting("enableKillTracking")
         then
             if Addon.Tracking then Addon.Tracking.TrackKill() end

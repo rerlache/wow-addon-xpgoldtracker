@@ -7,8 +7,8 @@ Addon.UI.ConfigureMovableFrame("gold", goldFrame, "main")
 
 goldFrame.playerName = goldFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 goldFrame.playerName:SetPoint("TOPLEFT", goldFrame, "TOPLEFT", 15, -35)
-local playerName = UnitName and UnitName("player") or "Unknown"
-local playerLevel = Addon.API and Addon.API.GetUnitLevel() or 0
+local playerName = Addon.API.GetPlayerName()
+local playerLevel = Addon.API.GetUnitLevel()
 goldFrame.playerName:SetText("Character: " .. playerName .. " (Level " .. playerLevel .. ")")
 goldFrame.sessionMoneyGained = Addon.UI.CreateFontString(goldFrame, goldFrame.playerName)
 goldFrame.sessionMoneySpent = Addon.UI.CreateFontString(goldFrame, goldFrame.sessionMoneyGained)
@@ -16,19 +16,18 @@ goldFrame.lifetimeMoneyGained = Addon.UI.CreateFontString(goldFrame, goldFrame.s
 goldFrame.lifetimeMoneySpent = Addon.UI.CreateFontString(goldFrame, goldFrame.lifetimeMoneyGained)
 goldFrame.totalPlayed = Addon.UI.CreateFontString(goldFrame, goldFrame.lifetimeMoneySpent)
 goldFrame.levelPlayed = Addon.UI.CreateFontString(goldFrame, goldFrame.totalPlayed)
-goldFrame.goldPerHour = Addon.UI.CreateFontString(goldFrame, goldFrame.levelPlayed)
 
 function Addon.UI.ApplyGoldFrameSettings()
-    local width = XPGoldDB.settings.goldFrameWidth or 320
-    local height = XPGoldDB.settings.goldFrameHeight or 260
-    local fontSize = XPGoldDB.settings.goldFontSize or 12
+    local width = Addon.Database.GetSetting("goldFrameWidth") or 320
+    local height = Addon.Database.GetSetting("goldFrameHeight") or 260
+    local fontSize = Addon.Database.GetSetting("goldFontSize") or 12
 
     width = math.max(300, math.min(700, tonumber(width) or 320))
     height = math.max(160, math.min(400, tonumber(height) or 260))
     fontSize = math.max(8, math.min(20, tonumber(fontSize) or 12))
 
     goldFrame:SetSize(width, height)
-    local transparency = XPGoldDB.settings.goldFrameTransparency or 100
+    local transparency = Addon.Database.GetSetting("goldFrameTransparency") or 100
     goldFrame:SetBackgroundAlpha((100 - transparency) / 100)
     Addon.UI.ApplyFontSize(goldFrame, fontSize)
 
@@ -42,10 +41,10 @@ function Addon.UI.RefreshGoldFrame()
         return
     end
 
-    goldFrame.sessionMoneyGained:SetText("Session Gained: " .. Addon.Formatting.Currency(XPGoldDB.session.moneyCopper or 0))
-    goldFrame.sessionMoneySpent:SetText("Session Expenses: " .. Addon.Formatting.Currency(XPGoldDB.session.moneySpentCopper or 0))
-    goldFrame.lifetimeMoneyGained:SetText("Lifetime Gained: " .. Addon.Formatting.Currency(XPGoldDB.totals.moneyCopper or 0))
-    goldFrame.lifetimeMoneySpent:SetText("Lifetime Expenses: " .. Addon.Formatting.Currency(XPGoldDB.totals.moneySpentCopper or 0))
+    goldFrame.sessionMoneyGained:SetText("Session Gained: " .. Addon.Formatting.Currency(Addon.Database.GetData("session", "moneyCopper") or 0))
+    goldFrame.sessionMoneySpent:SetText("Session Expenses: " .. Addon.Formatting.Currency(Addon.Database.GetData("session", "moneySpentCopper") or 0))
+    goldFrame.lifetimeMoneyGained:SetText("Lifetime Gained: " .. Addon.Formatting.Currency(Addon.Database.GetData("totals", "moneyCopper") or 0))
+    goldFrame.lifetimeMoneySpent:SetText("Lifetime Expenses: " .. Addon.Formatting.Currency(Addon.Database.GetData("totals", "moneySpentCopper") or 0))
 
     local played = Addon.PlayedTime
     if played and played.totalBase and played.levelBase and played.receivedAt then
