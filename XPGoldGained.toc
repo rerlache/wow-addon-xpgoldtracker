@@ -2,7 +2,7 @@
 ## Title: XP and Gold gained
 ## Notes: Display's the XP and Gold you gained.
 ## Author: Robin Erlacher
-## Version: 0.6.2
+## Version: 0.6.3
 ## RequiredDeps:
 ## X-Curse-Project-ID: 999999
 ## SavedVariables:

@@ -6,8 +6,18 @@ Addon.UI.ConfigureMovableFrame("gold", goldFrame, "main")
 
 goldFrame.playerName = goldFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 goldFrame.playerName:SetPoint("TOPLEFT", goldFrame, "TOPLEFT", 15, -35)
-local playerName = Addon.API.GetPlayerName()
-local playerLevel = Addon.API.GetUnitLevel()
+local playerName = "Unknown"
+local playerLevel = 0
+
+if Addon.API then
+    if type(Addon.API.GetPlayerName) == "function" then
+        playerName = Addon.API.GetPlayerName()
+    end
+    if type(Addon.API.GetUnitLevel) == "function" then
+        playerLevel = Addon.API.GetUnitLevel()
+    end
+end
+
 goldFrame.playerName:SetText("Character: " .. playerName .. " (Level " .. playerLevel .. ")")
 goldFrame.sessionMoneyGained = Addon.UI.CreateFontString(goldFrame, goldFrame.playerName)
 goldFrame.sessionMoneySpent = Addon.UI.CreateFontString(goldFrame, goldFrame.sessionMoneyGained)
@@ -17,6 +27,10 @@ goldFrame.totalPlayed = Addon.UI.CreateFontString(goldFrame, goldFrame.lifetimeM
 goldFrame.levelPlayed = Addon.UI.CreateFontString(goldFrame, goldFrame.totalPlayed)
 
 function Addon.UI.ApplyGoldFrameSettings()
+    if not Addon.Database or type(Addon.Database.GetSetting) ~= "function" then
+        return
+    end
+
     local width = Addon.Database.GetSetting("goldFrameWidth") or 320
     local height = Addon.Database.GetSetting("goldFrameHeight") or 260
     local fontSize = Addon.Database.GetSetting("goldFontSize") or 12
@@ -40,6 +54,10 @@ function Addon.UI.RefreshGoldFrame()
         return
     end
 
+    if not Addon.Database or type(Addon.Database.GetData) ~= "function" then
+        return
+    end
+
     goldFrame.sessionMoneyGained:SetText("Session Gained: " .. Addon.Formatting.Currency(Addon.Database.GetData("session", "moneyCopper") or 0))
     goldFrame.sessionMoneySpent:SetText("Session Expenses: " .. Addon.Formatting.Currency(Addon.Database.GetData("session", "moneySpentCopper") or 0))
     goldFrame.lifetimeMoneyGained:SetText("Lifetime Gained: " .. Addon.Formatting.Currency(Addon.Database.GetData("totals", "moneyCopper") or 0))
@@ -48,7 +66,10 @@ function Addon.UI.RefreshGoldFrame()
     local played = Addon.PlayedTime or {}
     Addon.PlayedTime = played
 
-    if not played.receivedAt and Addon.API and Addon.API.GetPlayedTime then
+    if not played.receivedAt
+        and Addon.API
+        and type(Addon.API.GetPlayedTime) == "function"
+    then
         local totalTime, levelTime = Addon.API.GetPlayedTime()
         if totalTime and levelTime then
             played.totalBase = totalTime
