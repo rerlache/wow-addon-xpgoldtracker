@@ -1,84 +1,20 @@
 local Addon = XPGoldGained
 Addon.Database.Initialize()
 
-local function toggleFrame(frame, settingKey)
-    if not frame then
-        print("XPGoldGained: frame is not available yet. Please /reload.")
+local function safeRefresh(name, refresh)
+    if type(refresh) ~= "function" then
         return
     end
-
-    if frame:IsShown() then
-        frame:Hide()
-        if settingKey then
-            Addon.Database.SetSetting(settingKey, false)
-        end
-    else
-        frame:Show()
-        if settingKey then
-            Addon.Database.SetSetting(settingKey, true)
-        end
+    local ok, err = pcall(refresh)
+    if not ok then
+        print("XPGoldGained " .. name .. " refresh error: " .. tostring(err))
     end
 end
 
-SlashCmdList = SlashCmdList or {}
-
-SlashCmdList["XGGMAIN"] = function(message)
-    local command = string.lower(tostring(message or "")):match("^%s*(.-)%s*$")
-
-    if command == "" then
-        toggleFrame(Addon.UI and Addon.UI.SettingsFrame)
-    elseif command == "xp" then
-        toggleFrame(Addon.UI and Addon.UI.XPFrame, "showXPFrame")
-    elseif command == "gold" then
-        toggleFrame(Addon.UI and Addon.UI.GoldFrame, "showGoldFrame")
-    elseif command == "?" or command == "help" then
-        print("XP and Gold Gained slash commands:")
-        print("  /xgg - show or hide the settings frame")
-        print("  /xgg xp - show or hide the XP progress frame")
-        print("  /xgg gold - show or hide the Gold frame")
-        print("  /xgg ? - display this help")
-        print("  /xpgold - show or hide the Gold frame")
-        print("  /xpgold reset - reset Gold session data")
-    else
-        print("Unknown /xgg command. Use /xgg ? for help.")
-    end
-end
-
-SlashCmdList["XGGSETTINGS"] = function()
-    toggleFrame(Addon.UI and Addon.UI.SettingsFrame)
-end
-
-SlashCmdList["XGGXP"] = function()
-    toggleFrame(Addon.UI and Addon.UI.XPFrame, "showXPFrame")
-end
-
-SlashCmdList["XPGOLD"] = function(message)
-    local command = string.lower(tostring(message or "")):match("^%s*(.-)%s*$")
-
-    if command == "reset" then
-        if Addon.ResetGoldSession then
-            Addon.ResetGoldSession()
-        end
-    else
-        toggleFrame(Addon.UI and Addon.UI.GoldFrame, "showGoldFrame")
-    end
-end
-
-local function safeRefreshGold()
-    if Addon.UI and Addon.UI.RefreshGoldFrame then
-        local ok, err = pcall(Addon.UI.RefreshGoldFrame)
-        if not ok then
-            print("XPGoldGained Gold refresh error: " .. tostring(err))
-        end
-    end
-end
-
-local function safeRefreshXP()
-    if Addon.UI and Addon.UI.RefreshXPFrame then
-        local ok, err = pcall(Addon.UI.RefreshXPFrame)
-        if not ok then
-            print("XPGoldGained XP refresh error: " .. tostring(err))
-        end
+function Addon.RefreshAll()
+    if Addon.UI then
+        safeRefresh("Gold", Addon.UI.RefreshGoldFrame)
+        safeRefresh("XP", Addon.UI.RefreshXPFrame)
     end
 end
 
@@ -97,7 +33,7 @@ end
 function Addon.ResetGoldSession()
     Addon.Database.ResetGoldSession()
 
-    safeRefreshGold()
+    Addon.RefreshAll()
 
     print("XP and Gold Gained: gold session data reset")
 end
@@ -107,8 +43,7 @@ function Addon.ResetSession()
     setMoneyBaseline()
     setXPBaseline()
 
-    safeRefreshGold()
-    safeRefreshXP()
+    Addon.RefreshAll()
 
     print("XP and Gold Gained: session data reset")
 end
@@ -183,8 +118,7 @@ local function eventHandler(_, event, ...)
         if Addon.Tracking then Addon.Tracking.TrackXP() end
     end
 
-    safeRefreshGold()
-    safeRefreshXP()
+    Addon.RefreshAll()
 end
 
 eventListenerFrame:SetScript("OnEvent", eventHandler)
