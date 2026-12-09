@@ -99,32 +99,4 @@ end
 
 CreateSettingsCheckboxes()
 
-local settingsRegistered = false
-
-local function RegisterSettingsPanel()
-    if settingsRegistered then
-        return
-    end
-
-    if Addon.API and Addon.API.RegisterOptions then
-        settingsRegistered = Addon.API.RegisterOptions(settingsFrame)
-    end
-end
-
--- Register immediately and again through the central EventBus.
-RegisterSettingsPanel()
-
-if Addon.Events and Addon.Events.Register then
-    Addon.Events.Register("PLAYER_LOGIN", function()
-        CreateSettingsCheckboxes()
-        RegisterSettingsPanel()
-    end)
-
-    Addon.Events.Register("ADDON_LOADED", function(_, addonName)
-        if addonName == "XPGoldGained" then
-            RegisterSettingsPanel()
-        end
-    end)
-end
-
 Addon.UI.SettingsFrame = settingsFrame

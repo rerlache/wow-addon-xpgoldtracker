@@ -46,14 +46,35 @@ function Addon.UI.RefreshGoldFrame()
     goldFrame.lifetimeMoneyGained:SetText("Lifetime Gained: " .. Addon.Formatting.Currency(Addon.Database.GetData("totals", "moneyCopper") or 0))
     goldFrame.lifetimeMoneySpent:SetText("Lifetime Expenses: " .. Addon.Formatting.Currency(Addon.Database.GetData("totals", "moneySpentCopper") or 0))
 
-    local played = Addon.PlayedTime
-    if played and played.totalBase and played.levelBase and played.receivedAt then
-        local sinceRequest = time() - played.receivedAt
+    local played = Addon.PlayedTime or {}
+    Addon.PlayedTime = played
+
+    if not played.receivedAt and Addon.API and Addon.API.GetPlayedTime then
+        local totalTime, levelTime = Addon.API.GetPlayedTime()
+        if totalTime and levelTime then
+            played.totalBase = totalTime
+            played.levelBase = levelTime
+            played.receivedAt = time()
+        end
+    end
+
+    local now = time()
+    if not played.receivedAt and (not played.requestedAt or now - played.requestedAt >= 10) then
+        played.requestedAt = now
+        if Addon.API and Addon.API.RequestPlayedTime then
+            Addon.API.RequestPlayedTime()
+        end
+    end
+
+    if played.totalBase and played.levelBase and played.receivedAt then
+        local sinceRequest = now - played.receivedAt
         goldFrame.totalPlayed:SetText("Total Game Time: " .. Addon.Formatting.PlayedDuration(played.totalBase + sinceRequest))
         goldFrame.levelPlayed:SetText("Time at Current Level: " .. Addon.Formatting.PlayedDuration(played.levelBase + sinceRequest))
     else
-        goldFrame.totalPlayed:SetText("Total Game Time: Loading...")
-        goldFrame.levelPlayed:SetText("Time at Current Level: Loading...")
+        local sessionStartedAt = Addon.Database.GetData("session", "startedAt") or now
+        goldFrame.totalPlayed:SetText("Total Game Time (session fallback): " .. Addon.Formatting.PlayedDuration(math.max(0, now - sessionStartedAt)))
+        local levelStartedAt = played.levelFallbackAt or sessionStartedAt
+        goldFrame.levelPlayed:SetText("Time at Current Level: " .. Addon.Formatting.PlayedDuration(math.max(0, now - levelStartedAt)))
     end
 end
 

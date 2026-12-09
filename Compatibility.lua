@@ -58,33 +58,25 @@ function API.RequestPlayedTime()
     if type(RequestTimePlayed) == "function" then
         return pcall(RequestTimePlayed)
     end
+    if type(C_Stats) == "table" and type(C_Stats.RequestTimePlayed) == "function" then
+        return pcall(C_Stats.RequestTimePlayed)
+    end
     return false
 end
 
-function API.RegisterOptions(settingsFrame)
-    if not settingsFrame then
-        return false
-    end
-
-    settingsFrame.name = "XP and Gold Gained"
-
-    if Settings and type(Settings.RegisterCanvasLayoutCategory) == "function" and type(Settings.RegisterAddOnCategory) == "function" then
-        local ok, category = pcall(Settings.RegisterCanvasLayoutCategory, settingsFrame, settingsFrame.name)
-        if ok and category then
-            local registered = pcall(Settings.RegisterAddOnCategory, category)
-            if registered then
-                return true
-            end
-        end
-    end
-
-    if type(InterfaceOptions_AddCategory) == "function" then
-        local ok = pcall(InterfaceOptions_AddCategory, settingsFrame)
+function API.GetPlayedTime()
+    if type(GetTimePlayed) == "function" then
+        local ok, totalTime, levelTime = pcall(GetTimePlayed)
         if ok then
-            return true
+            return tonumber(totalTime) or nil, tonumber(levelTime) or nil
         end
     end
+    return nil, nil
+end
 
+function API.RegisterOptions(settingsFrame)
+    -- Blizzard Options registration is intentionally disabled for Forever.
+    -- It can trigger protected-UI restrictions during addon startup.
     return false
 end
 

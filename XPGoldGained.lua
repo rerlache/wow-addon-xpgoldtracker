@@ -1,5 +1,27 @@
 local Addon = XPGoldGained
 Addon.Database.Initialize()
+Addon.PlayedTime = Addon.PlayedTime or {}
+Addon.PlayedTime.levelFallbackAt = Addon.PlayedTime.levelFallbackAt or time()
+
+local function requestPlayedTime()
+    local now = time()
+    if not Addon.PlayedTime.requestedAt or now - Addon.PlayedTime.requestedAt >= 5 then
+        Addon.PlayedTime.requestedAt = now
+
+        if Addon.API and Addon.API.GetPlayedTime then
+            local totalTime, levelTime = Addon.API.GetPlayedTime()
+            if totalTime and levelTime then
+                Addon.PlayedTime.totalBase = totalTime
+                Addon.PlayedTime.levelBase = levelTime
+                Addon.PlayedTime.receivedAt = now
+            end
+        end
+
+        if Addon.API and Addon.API.RequestPlayedTime then
+            Addon.API.RequestPlayedTime()
+        end
+    end
+end
 
 local function safeRefresh(name, refresh)
     if type(refresh) ~= "function" then
@@ -52,6 +74,9 @@ local function eventHandler(event, ...)
     if event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
         local addonName, blockedAction = ...
         print((addonName or "XPGoldGained") .. " blocked action: " .. tostring(blockedAction or "unknown"))
+        if debugstack then
+            print(debugstack(2, 4, 0))
+        end
         return
     end
 
@@ -62,24 +87,22 @@ local function eventHandler(event, ...)
         Addon.PlayedTime.receivedAt = time()
     elseif event == "PLAYER_LOGIN" then
         Addon.Database.ResetSession()
+        Addon.PlayedTime.levelFallbackAt = time()
         setMoneyBaseline()
         setXPBaseline()
-        if Addon.API and Addon.API.RequestPlayedTime then
-            Addon.API.RequestPlayedTime()
-        end
+        requestPlayedTime()
     elseif event == "PLAYER_ENTERING_WORLD" then
+        if not Addon.PlayedTime.levelFallbackAt then
+            Addon.PlayedTime.levelFallbackAt = time()
+        end
         setMoneyBaseline()
         setXPBaseline()
-        if Addon.UI then
-            Addon.UI.ApplyFrameVisibility(Addon.UI.GoldFrame, "showGoldFrame")
-            Addon.UI.ApplyFrameVisibility(Addon.UI.XPFrame, "showXPFrame")
-        end
+        requestPlayedTime()
     elseif event == "PLAYER_LEVEL_UP" then
         Addon.Database.SetData("session", "xpThisLevel", 0)
+        Addon.PlayedTime.levelFallbackAt = time()
         setXPBaseline()
-        if Addon.API and Addon.API.RequestPlayedTime then
-            Addon.API.RequestPlayedTime()
-        end
+        requestPlayedTime()
     elseif event == "COMBAT_LOG_EVENT_UNFILTERED" then
         local eventType
         local sourceGUID
@@ -112,6 +135,8 @@ for _, eventName in ipairs({
     "PLAYER_XP_UPDATE",
     "PLAYER_LEVEL_UP",
     "TIME_PLAYED_MSG",
+    "ADDON_ACTION_BLOCKED",
+    "ADDON_ACTION_FORBIDDEN",
 }) do
     if Addon.Events and Addon.Events.Register then
         Addon.Events.Register(eventName, eventHandler)
