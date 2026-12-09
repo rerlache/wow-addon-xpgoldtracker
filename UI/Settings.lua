@@ -95,16 +95,39 @@ Addon.UI.CreateSlider(settingsFrame, "Gold Frame Transparency", "goldFrameTransp
 end)
 
 local settingsCreated = false
+
+local function CreateSettingsCheckboxes()
+    if settingsCreated then
+        return
+    end
+
+    settingsCreated = true
+    Addon.Database.Initialize()
+    for index, setting in ipairs(settings) do
+        Addon.UI.CreateCheckbox(settingsFrame, index - 1, setting)
+    end
+end
+
+CreateSettingsCheckboxes()
+
 local settingsEventFrame = CreateFrame("Frame", "XPGSettingsEventListener", UIParent)
 settingsEventFrame:RegisterEvent("PLAYER_LOGIN")
 settingsEventFrame:SetScript("OnEvent", function(_, event)
-    if event == "PLAYER_LOGIN" and not settingsCreated then
-        settingsCreated = true
-        Addon.Database.Initialize()
-        for index, setting in ipairs(settings) do
-            Addon.UI.CreateCheckbox(settingsFrame, index - 1, setting)
-        end
+    if event == "PLAYER_LOGIN" then
+        CreateSettingsCheckboxes()
     end
 end)
+
+local function RegisterGameOptions()
+    if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
+        local category = Settings.RegisterCanvasLayoutCategory(settingsFrame, "XP and Gold Gained")
+        Settings.RegisterAddOnCategory(category)
+    elseif InterfaceOptions_AddCategory then
+        settingsFrame.name = "XP and Gold Gained"
+        InterfaceOptions_AddCategory(settingsFrame)
+    end
+end
+
+pcall(RegisterGameOptions)
 
 Addon.UI.SettingsFrame = settingsFrame

@@ -6,8 +6,10 @@ if not Addon.UI.RestoreFramePosition("gold", goldFrame) then
     Addon.UI.RestoreFramePosition("main", goldFrame)
 end
 
+goldFrame:EnableMouse(true)
 goldFrame:SetMovable(true)
 goldFrame:RegisterForDrag("LeftButton")
+goldFrame:SetClampedToScreen(true)
 
 goldFrame.playerName = goldFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 goldFrame.playerName:SetPoint("TOPLEFT", goldFrame, "TOPLEFT", 15, -35)

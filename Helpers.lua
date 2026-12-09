@@ -348,6 +348,10 @@ function Addon.UI.CreatePanel(frameName, width, height, titleText, showTitleBar)
     local frame = CreateFrame("Frame", frameName, UIParent)
     frame:SetSize(width, height)
     frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    frame:EnableMouse(true)
+    frame:SetMovable(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetClampedToScreen(true)
 
     frame.background = frame:CreateTexture(nil, "BACKGROUND")
     frame.background:SetAllPoints()
@@ -391,6 +395,13 @@ function Addon.UI.CreatePanel(frameName, width, height, titleText, showTitleBar)
         alpha = math.max(0, math.min(1, tonumber(alpha) or 0.6))
         frame.background:SetAlpha(alpha)
     end
+
+    frame:SetScript("OnDragStart", function(self)
+        self:StartMoving()
+    end)
+    frame:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+    end)
 
     return frame
 end

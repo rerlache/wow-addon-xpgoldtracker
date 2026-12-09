@@ -226,7 +226,7 @@ local function toggleFrame(frame, settingKey)
     end
 end
 
-SlashCmdList["XGGMAIN"] = function(message
+SlashCmdList["XGGMAIN"] = function(message)
     local command = string.lower(tostring(message or "")):match("^%s*(.-)%s*$")
 
     if command == "" then
