@@ -6,7 +6,6 @@ if not Addon.UI.RestoreFramePosition("gold", goldFrame) then
     Addon.UI.RestoreFramePosition("main", goldFrame)
 end
 
-goldFrame:EnableMouse(true)
 goldFrame:SetMovable(true)
 goldFrame:RegisterForDrag("LeftButton")
 
@@ -109,5 +108,3 @@ else
 end
 Addon.UI.ApplyGoldFrameSettings()
 Addon.UI.RefreshGoldFrame()
-
-table.insert(UISpecialFrames, "XPGoldGainedGoldFrame")

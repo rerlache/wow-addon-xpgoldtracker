@@ -3,10 +3,8 @@ local Addon = XPGoldGained
 local xpFrame = Addon.UI.CreatePanel("XPGoldGainedXPFrame", 420, 120, nil, false)
 xpFrame:SetPoint("CENTER", UIParent, "CENTER", 300, 0)
 Addon.UI.RestoreFramePosition("xp", xpFrame)
-xpFrame:EnableMouse(true)
 xpFrame:SetMovable(true)
 xpFrame:RegisterForDrag("LeftButton")
-table.insert(UISpecialFrames, "XPGoldGainedXPFrame")
 
 xpFrame:SetScript("OnDragStart", function(self)
     self:StartMoving()

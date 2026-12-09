@@ -185,39 +185,34 @@ SLASH_XGGXP1 = "/xpxp"
 SLASH_XGGXP2 = "/xggxp"
 SLASH_XPGOLD1 = "/xpgold"
 
+local function toggleFrame(frame, settingKey)
+    if not frame then
+        print("XPGoldGained: frame is not available yet. Please /reload.")
+        return
+    end
+
+    if frame:IsShown() then
+        frame:Hide()
+        if settingKey then
+            Addon.Database.SetSetting(settingKey, false)
+        end
+    else
+        frame:Show()
+        if settingKey then
+            Addon.Database.SetSetting(settingKey, true)
+        end
+    end
+end
+
 SlashCmdList["XGGMAIN"] = function(message)
     local command = string.lower(tostring(message or "")):match("^%s*(.-)%s*$")
 
     if command == "" then
-        if Addon.UI.SettingsFrame then
-            if Addon.UI.SettingsFrame:IsShown() then
-                Addon.UI.SettingsFrame:Hide()
-            else
-                Addon.UI.SettingsFrame:Show()
-            end
-        end
+        toggleFrame(Addon.UI.SettingsFrame)
     elseif command == "xp" then
-        local xpFrame = Addon.UI.XPFrame
-        if xpFrame then
-            if xpFrame:IsShown() then
-                xpFrame:Hide()
-                Addon.Database.SetSetting("showXPFrame", false)
-            else
-                xpFrame:Show()
-                Addon.Database.SetSetting("showXPFrame", true)
-            end
-        end
+        toggleFrame(Addon.UI.XPFrame, "showXPFrame")
     elseif command == "gold" then
-        local goldFrame = Addon.UI.GoldFrame
-        if goldFrame then
-            if goldFrame:IsShown() then
-                goldFrame:Hide()
-                Addon.Database.SetSetting("showGoldFrame", false)
-            else
-                goldFrame:Show()
-                Addon.Database.SetSetting("showGoldFrame", true)
-            end
-        end
+        toggleFrame(Addon.UI.GoldFrame, "showGoldFrame")
     elseif command == "?" or command == "help" then
         print("XP and Gold Gained slash commands:")
         print("  /xgg - show or hide the settings frame")
@@ -232,43 +227,23 @@ SlashCmdList["XGGMAIN"] = function(message)
 end
 
 SlashCmdList["XGGSETTINGS"] = function()
-    if Addon.UI.SettingsFrame then
-        if Addon.UI.SettingsFrame:IsShown() then
-            Addon.UI.SettingsFrame:Hide()
-        else
-            Addon.UI.SettingsFrame:Show()
-        end
-    end
+    toggleFrame(Addon.UI.SettingsFrame)
 end
 
 SlashCmdList["XGGXP"] = function()
-    local xpFrame = Addon.UI.XPFrame
-    if xpFrame then
-        if xpFrame:IsShown() then
-            xpFrame:Hide()
-            Addon.Database.SetSetting("showXPFrame", false)
-        else
-            xpFrame:Show()
-            Addon.Database.SetSetting("showXPFrame", true)
-        end
-    end
+    toggleFrame(Addon.UI.XPFrame, "showXPFrame")
 end
 
 SlashCmdList["XPGOLD"] = function(message)
     local command = string.lower(tostring(message or "")):match("^%s*(.-)%s*$")
-    local goldFrame = Addon.UI.GoldFrame
 
     if command == "reset" then
         if Addon.ResetGoldSession then
             Addon.ResetGoldSession()
         end
-    elseif goldFrame then
-        if goldFrame:IsShown() then
-            goldFrame:Hide()
-            Addon.Database.SetSetting("showGoldFrame", false)
-        else
-            goldFrame:Show()
-            Addon.Database.SetSetting("showGoldFrame", true)
-        end
+    else
+        toggleFrame(Addon.UI.GoldFrame, "showGoldFrame")
     end
 end
+
+print("XP and Gold Gained loaded. Use /xgg ? for commands.")

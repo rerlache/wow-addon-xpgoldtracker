@@ -35,7 +35,6 @@ settingsFrame:Hide()
 settingsFrame:EnableMouse(true)
 settingsFrame:SetMovable(true)
 settingsFrame:RegisterForDrag("LeftButton")
-table.insert(UISpecialFrames, "XPGoldGainedSettingsFrame")
 
 settingsFrame:SetScript("OnDragStart", function(self)
     self:StartMoving()
