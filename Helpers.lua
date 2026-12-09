@@ -293,10 +293,6 @@ function Addon.UI.CreateSlider(parent, label, key, minimum, maximum, step, yOffs
     slider.track:SetHeight(4)
     slider.track:SetColorTexture(0.35, 0.35, 0.35, 1)
 
-    if slider.SetThumbTexture then
-        slider:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
-    end
-
     return slider
 end
 

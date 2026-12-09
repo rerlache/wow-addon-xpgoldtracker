@@ -14,8 +14,14 @@ xpFrame:SetScript("OnDragStop", function(self)
     Addon.UI.SaveFramePosition("xp", self)
 end)
 xpFrame:SetScript("OnShow", function()
-    Addon.UI.RefreshXPFrame()
+    local ok, err = pcall(Addon.UI.RefreshXPFrame)
+    if not ok then
+        print("XPGoldGained XP refresh error: " .. tostring(err))
+    end
 end)
+
+xpFrame.levelText = xpFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+xpFrame.levelText:SetPoint("TOP", xpFrame, "TOP", 0, -35)
 
 xpFrame.durationText = xpFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 xpFrame.durationText:SetPoint("TOPLEFT", xpFrame, "TOPLEFT", 15, -35)
@@ -23,16 +29,15 @@ xpFrame.durationText:SetPoint("TOPLEFT", xpFrame, "TOPLEFT", 15, -35)
 xpFrame.etaText = xpFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 xpFrame.etaText:SetPoint("TOPRIGHT", xpFrame, "TOPRIGHT", -15, -35)
 
-xpFrame.xpBar = CreateFrame("StatusBar", nil, xpFrame)
+xpFrame.xpBar = CreateFrame("Frame", nil, xpFrame)
 xpFrame.xpBar:SetSize(390, 30)
 xpFrame.xpBar:SetPoint("BOTTOMLEFT", xpFrame, "BOTTOMLEFT", 15, 20)
-xpFrame.xpBar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
-xpFrame.xpBar:SetStatusBarColor(0.35, 0.55, 1.0)
 xpFrame.xpBar.background = xpFrame.xpBar:CreateTexture(nil, "BACKGROUND")
 xpFrame.xpBar.background:SetAllPoints()
 xpFrame.xpBar.background:SetColorTexture(0.1, 0.1, 0.1, 0.9)
-xpFrame.xpBar:SetMinMaxValues(0, 1)
-xpFrame.xpBar:SetValue(0)
+xpFrame.xpBar.fill = xpFrame.xpBar:CreateTexture(nil, "ARTWORK")
+xpFrame.xpBar.fill:SetPoint("LEFT", xpFrame.xpBar, "LEFT", 0, 0)
+xpFrame.xpBar.fill:SetColorTexture(0.35, 0.55, 1.0, 1)
 
 xpFrame.currentXPText = xpFrame.xpBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 xpFrame.currentXPText:SetPoint("LEFT", xpFrame.xpBar, "LEFT", 6, 0)
@@ -73,19 +78,19 @@ function Addon.UI.RefreshXPFrame()
     end
 
     local elapsed = time() - (XPGoldDB.session.startedAt or time())
-    xpFrame.levelText:SetText(tostring(UnitLevel("player")))
+    xpFrame.levelText:SetText(tostring(UnitLevel and UnitLevel("player") or 0))
     xpFrame.durationText:SetText("Session Duration: " .. Addon.Formatting.Duration(elapsed))
 
-    local currentXP = UnitXP("player")
-    local requiredXP = UnitXPMax("player")
+    local currentXP = UnitXP and UnitXP("player") or 0
+    local requiredXP = UnitXPMax and UnitXPMax("player") or 0
 
     if requiredXP and requiredXP > 0 then
-        xpFrame.xpBar:SetMinMaxValues(0, requiredXP)
-        xpFrame.xpBar:SetValue(math.max(0, currentXP))
-
         local xpRemaining = math.max(0, requiredXP - currentXP)
         xpFrame.currentXPText:SetText("Current XP: " .. Addon.Formatting.Number(currentXP))
         xpFrame.remainingXPText:SetText("Remaining XP: " .. Addon.Formatting.Number(xpRemaining))
+
+        local ratio = math.max(0, math.min(1, currentXP / requiredXP))
+        xpFrame.xpBar.fill:SetSize(xpFrame.xpBar:GetWidth() * ratio, 30)
 
         local xpPerHour = elapsed > 0 and (XPGoldDB.session.xp or 0) / elapsed * 3600 or 0
         if xpRemaining == 0 then
@@ -96,8 +101,7 @@ function Addon.UI.RefreshXPFrame()
             xpFrame.etaText:SetText("Time to Level Up: Calculating...")
         end
     else
-        xpFrame.xpBar:SetMinMaxValues(0, 1)
-        xpFrame.xpBar:SetValue(1)
+        xpFrame.xpBar.fill:SetSize(xpFrame.xpBar:GetWidth(), 30)
         xpFrame.currentXPText:SetText("Current XP: Max level")
         xpFrame.remainingXPText:SetText("Remaining XP: 0")
         xpFrame.etaText:SetText("Time to Level Up: Max level")
@@ -109,7 +113,10 @@ xpFrame:SetScript("OnUpdate", function(_, elapsed)
     xpUpdateElapsed = xpUpdateElapsed + elapsed
     if xpUpdateElapsed >= 1 then
         xpUpdateElapsed = 0
-        Addon.UI.RefreshXPFrame()
+        local ok, err = pcall(Addon.UI.RefreshXPFrame)
+        if not ok then
+            print("XPGoldGained XP update error: " .. tostring(err))
+        end
     end
 end)
 

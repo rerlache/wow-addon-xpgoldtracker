@@ -98,7 +98,7 @@ local function initializeDatabase()
             moneySpentCopper = 0,
             xp = 0,
             xpThisLevel = 0,
-            startingLevel = UnitLevel("player"),
+            startingLevel = UnitLevel and UnitLevel("player") or 0,
         },
         settings = {
             enableKillTracking = true,
@@ -153,7 +153,7 @@ local function initializeDatabase()
     XPGoldDB.session.xpThisLevel = legacyNumber(XPGoldDB.session.xpThisLevel)
     XPGoldDB.session.startingLevel = legacyNumber(XPGoldDB.session.startingLevel)
     if XPGoldDB.session.startingLevel == 0 then
-        XPGoldDB.session.startingLevel = UnitLevel("player")
+        XPGoldDB.session.startingLevel = UnitLevel and UnitLevel("player") or 0
     end
 
     if type(XPGoldDB.settings.enableXPTracking) ~= "boolean" then
@@ -211,7 +211,7 @@ local function resetSession()
         moneySpentCopper = 0,
         xp = 0,
         xpThisLevel = 0,
-        startingLevel = UnitLevel("player"),
+        startingLevel = UnitLevel and UnitLevel("player") or 0,
     }
 end
 

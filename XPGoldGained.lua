@@ -1,6 +1,24 @@
 local Addon = XPGoldGained
 Addon.Database.Initialize()
 
+local function safeRefreshGold()
+    if Addon.UI and Addon.UI.RefreshGoldFrame then
+        local ok, err = pcall(Addon.UI.RefreshGoldFrame)
+        if not ok then
+            print("XPGoldGained Gold refresh error: " .. tostring(err))
+        end
+    end
+end
+
+local function safeRefreshXP()
+    if Addon.UI and Addon.UI.RefreshXPFrame then
+        local ok, err = pcall(Addon.UI.RefreshXPFrame)
+        if not ok then
+            print("XPGoldGained XP refresh error: " .. tostring(err))
+        end
+    end
+end
+
 Addon.PlayedTime = {}
 
 local lastMoney
@@ -8,18 +26,28 @@ local lastPlayerXP
 local lastPlayerXPMax
 local lastPlayerLevel
 
+local function getMoneySafe()
+    if GetMoney then
+        local ok, value = pcall(GetMoney)
+        if ok then
+            return tonumber(value) or 0
+        end
+    end
+    return 0
+end
+
 local function setMoneyBaseline()
-    lastMoney = GetMoney()
+    lastMoney = getMoneySafe()
 end
 
 local function setXPBaseline()
-    lastPlayerXP = UnitXP("player")
-    lastPlayerXPMax = UnitXPMax("player")
-    lastPlayerLevel = UnitLevel("player")
+    lastPlayerXP = UnitXP and UnitXP("player") or 0
+    lastPlayerXPMax = UnitXPMax and UnitXPMax("player") or 0
+    lastPlayerLevel = UnitLevel and UnitLevel("player") or 0
 end
 
 local function trackMoneyGained()
-    local currentMoney = GetMoney()
+    local currentMoney = getMoneySafe()
 
     if lastMoney then
         if currentMoney > lastMoney then
@@ -42,9 +70,9 @@ local function trackXPGained()
         return
     end
 
-    local currentXP = UnitXP("player")
-    local currentXPMax = UnitXPMax("player")
-    local currentLevel = UnitLevel("player")
+    local currentXP = UnitXP and UnitXP("player") or 0
+    local currentXPMax = UnitXPMax and UnitXPMax("player") or 0
+    local currentLevel = UnitLevel and UnitLevel("player") or 0
     local gainedXP = 0
     local leveledUp = lastPlayerLevel and currentLevel > lastPlayerLevel or false
 
@@ -74,9 +102,7 @@ end
 function Addon.ResetGoldSession()
     Addon.Database.ResetGoldSession()
 
-    if Addon.UI.RefreshGoldFrame then
-        Addon.UI.RefreshGoldFrame()
-    end
+    safeRefreshGold()
 
     print("XP and Gold Gained: gold session data reset")
 end
@@ -86,12 +112,8 @@ function Addon.ResetSession()
     setMoneyBaseline()
     setXPBaseline()
 
-    if Addon.UI.RefreshGoldFrame then
-        Addon.UI.RefreshGoldFrame()
-    end
-    if Addon.UI.RefreshXPFrame then
-        Addon.UI.RefreshXPFrame()
-    end
+    safeRefreshGold()
+    safeRefreshXP()
 
     print("XP and Gold Gained: session data reset")
 end
@@ -114,9 +136,7 @@ local function eventHandler(_, event, ...)
         Addon.Database.ResetSession()
         setMoneyBaseline()
         setXPBaseline()
-        if RequestTimePlayed then
-            RequestTimePlayed()
-        end
+        pcall(RequestTimePlayed)
     elseif event == "PLAYER_ENTERING_WORLD" then
         setMoneyBaseline()
         setXPBaseline()
@@ -137,13 +157,19 @@ local function eventHandler(_, event, ...)
     elseif event == "PLAYER_LEVEL_UP" then
         XPGoldDB.session.xpThisLevel = 0
         setXPBaseline()
-        if RequestTimePlayed then
-            RequestTimePlayed()
-        end
+        pcall(RequestTimePlayed)
     elseif event == "COMBAT_LOG_EVENT_UNFILTERED" then
-        local _, eventType, _, sourceGUID = CombatLogGetCurrentEventInfo()
+        local eventType
+        local sourceGUID
+        if CombatLogGetCurrentEventInfo then
+            local ok, _, combatEventType, _, combatSourceGUID = pcall(CombatLogGetCurrentEventInfo)
+            if ok then
+                eventType = combatEventType
+                sourceGUID = combatSourceGUID
+            end
+        end
         if eventType == "PARTY_KILL"
-            and sourceGUID == UnitGUID("player")
+            and (not UnitGUID or sourceGUID == UnitGUID("player"))
             and Addon.Database.GetSetting("enableKillTracking")
         then
             XPGoldDB.totals.kills = (XPGoldDB.totals.kills or 0) + 1
@@ -159,12 +185,8 @@ local function eventHandler(_, event, ...)
         trackXPGained()
     end
 
-    if Addon.UI.RefreshGoldFrame then
-        Addon.UI.RefreshGoldFrame()
-    end
-    if Addon.UI.RefreshXPFrame then
-        Addon.UI.RefreshXPFrame()
-    end
+    safeRefreshGold()
+    safeRefreshXP()
 end
 
 eventListenerFrame:SetScript("OnEvent", eventHandler)
@@ -204,7 +226,7 @@ local function toggleFrame(frame, settingKey)
     end
 end
 
-SlashCmdList["XGGMAIN"] = function(message)
+SlashCmdList["XGGMAIN"] = function(message
     local command = string.lower(tostring(message or "")):match("^%s*(.-)%s*$")
 
     if command == "" then

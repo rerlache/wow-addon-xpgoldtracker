@@ -11,7 +11,9 @@ goldFrame:RegisterForDrag("LeftButton")
 
 goldFrame.playerName = goldFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 goldFrame.playerName:SetPoint("TOPLEFT", goldFrame, "TOPLEFT", 15, -35)
-goldFrame.playerName:SetText("Character: " .. UnitName("player") .. " (Level " .. UnitLevel("player") .. ")")
+local playerName = UnitName and UnitName("player") or "Unknown"
+local playerLevel = UnitLevel and UnitLevel("player") or 0
+goldFrame.playerName:SetText("Character: " .. playerName .. " (Level " .. playerLevel .. ")")
 goldFrame.sessionMoneyGained = Addon.UI.CreateFontString(goldFrame, goldFrame.playerName)
 goldFrame.sessionMoneySpent = Addon.UI.CreateFontString(goldFrame, goldFrame.sessionMoneyGained)
 goldFrame.lifetimeMoneyGained = Addon.UI.CreateFontString(goldFrame, goldFrame.sessionMoneySpent)
@@ -68,11 +70,12 @@ goldFrame:SetScript("OnDragStop", function(self)
     Addon.UI.SaveFramePosition("gold", self)
 end)
 goldFrame:SetScript("OnShow", function()
-    PlaySound(808)
-    Addon.UI.RefreshGoldFrame()
+    local ok, err = pcall(Addon.UI.RefreshGoldFrame)
+    if not ok then
+        print("XPGoldGained Gold refresh error: " .. tostring(err))
+    end
 end)
 goldFrame:SetScript("OnHide", function()
-    PlaySound(808)
 end)
 
 goldFrame.resetButton = CreateFrame("Button", nil, goldFrame)
