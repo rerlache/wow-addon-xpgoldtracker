@@ -1,0 +1,39 @@
+name: Release Addon
+
+on:
+  push:
+    tags:
+      - 'v*' # Wird ausgelöst, sobald du einen Tag wie v1.0.0 pushst
+
+permissions:
+  contents: write # Nötig, um Releases und Assets zu erstellen
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Lua 5.1 & Luacheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.1 luarocks
+          sudo luarocks install luacheck
+
+      - name: Validate & Test
+        run: |
+          lua5.1 spec/validate.lua
+          lua5.1 spec/run.lua
+          luacheck Core UI Locales spec
+
+      - name: Package Addon
+        shell: pwsh
+        run: ./scripts/Package.ps1
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.zip
+          generate_release_notes: true # Erstellt automatisch Release Notes aus deinen Commits/PRs
