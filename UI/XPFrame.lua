@@ -3,7 +3,7 @@ local UI, U, L = ns.UI, ns.Utils, ns.L
 
 local function create()
     local frame = UI.Panel("xp")
-    for _, name in ipairs({ "levelText", "durationText", "remainingText", "etaText" }) do
+    for _, name in ipairs({ "levelText", "durationText", "remainingText", "etaText", "totalPlayed", "levelPlayed" }) do
         frame[name] = UI.Label(frame)
         frame.labels[#frame.labels + 1] = frame[name]
     end
@@ -23,7 +23,7 @@ end
 local function apply(frame)
     local size = ns.Database.GetSetting("xpFontSize")
     local row = size + 6
-    local width = UI.ApplyPanel(frame, "xp", row * 5 + 24)
+    local width = UI.ApplyPanel(frame, "xp", row * 7 + 24)
     frame.levelText:SetWidth(width - 42)
     frame.levelText:SetPoint("TOPLEFT", 12, -8)
     frame.durationText:SetPoint("TOPLEFT", 12, -8 - row)
@@ -31,6 +31,8 @@ local function apply(frame)
     frame.bar:SetSize(width - 24, row)
     frame.remainingText:SetPoint("TOPLEFT", 12, -16 - row * 3)
     frame.etaText:SetPoint("TOPLEFT", 12, -16 - row * 4)
+    frame.totalPlayed:SetPoint("TOPLEFT", 12, -16 - row * 5)
+    frame.levelPlayed:SetPoint("TOPLEFT", 12, -16 - row * 6)
 end
 
 local function render(frame, data)
@@ -49,6 +51,8 @@ end
 local function clocks(frame, data)
     local rate = data.elapsed > 0 and data.sessionXP * 3600 / data.elapsed or 0
     frame.durationText:SetText(L.SESSION_DURATION:format(U.Duration(data.elapsed)))
+    frame.totalPlayed:SetText(L.TOTAL_PLAYED:format(data.totalPlayed and U.Duration(data.totalPlayed) or L.UNAVAILABLE))
+    frame.levelPlayed:SetText(L.LEVEL_PLAYED:format(data.levelPlayed and U.Duration(data.levelPlayed) or L.UNAVAILABLE))
     if data.level then
         frame.levelText:SetText(L.XP_LEVEL:format(data.level) .. " · " .. L.XP_RATE:format(U.FormatNumber(rate)))
     end

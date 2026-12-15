@@ -2,7 +2,7 @@ local addonName, ns = ...
 local UI, U, L = ns.UI, ns.Utils, ns.L
 local fieldNames = {
     "playerName", "sessionMoneyGained", "sessionMoneySpent", "lifetimeMoneyGained",
-    "lifetimeMoneySpent", "farmDuration", "totalPlayed", "levelPlayed",
+    "lifetimeMoneySpent", "farmDuration",
 }
 
 local function create()
@@ -38,8 +38,6 @@ end
 
 local function clocks(frame, data)
     frame.farmDuration:SetText(L.FARM_DURATION:format(U.Duration(data.goldElapsed)))
-    frame.totalPlayed:SetText(L.TOTAL_PLAYED:format(data.totalPlayed and U.Duration(data.totalPlayed) or L.UNAVAILABLE))
-    frame.levelPlayed:SetText(L.LEVEL_PLAYED:format(data.levelPlayed and U.Duration(data.levelPlayed) or L.UNAVAILABLE))
 end
 
 UI:RegisterWindow("gold", create, apply, render, clocks)

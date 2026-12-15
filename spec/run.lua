@@ -230,8 +230,12 @@ test("future schemas are untouched and never start tracking", function()
 end)
 
 test("versionless and partially corrupt supported data are normalized", function()
-    local saved = { totals = { xp = 125 }, settings = { enableGoldTracking = "bad", xpFontSize = 100, xpFrameWidth = -3 }, session =
-    "bad" }
+    local saved = {
+        totals = { xp = 125 },
+        settings = { enableGoldTracking = "bad", xpFontSize = 100, xpFrameWidth = -3 },
+        session =
+        "bad"
+    }
     local w = Mock.New(saved):Load():Start(true)
     equal(saved.schemaVersion, 3); equal(saved.totals.xp, 125)
     equal(saved.settings.enableGoldTracking, true)
@@ -321,6 +325,16 @@ test("statistics frames are lazy and not created by PLAYER_LOGIN", function()
     equal(next(w.ns.UI.windows), nil)
     w:Fire("PLAYER_ENTERING_WORLD", true, false)
     assert(w.ns.UI.windows.gold); assert(w.ns.UI.windows.xp)
+end)
+
+test("played-time clocks are displayed in the XP frame", function()
+    local w = Mock.New():Load():Start()
+    local gold, xp = w.ns.UI.windows.gold, w.ns.UI.windows.xp
+    equal(gold.totalPlayed, nil); equal(gold.levelPlayed, nil)
+    assert(xp.totalPlayed and xp.levelPlayed)
+    w:Fire("TIME_PLAYED_MSG", 50000, 3000)
+    equal(xp.totalPlayed:GetText(), w.ns.L.TOTAL_PLAYED:format(w.ns.Utils.Duration(50000)))
+    equal(xp.levelPlayed:GetText(), w.ns.L.LEVEL_PLAYED:format(w.ns.Utils.Duration(3000)))
 end)
 
 test("disabled statistics windows remain uncreated until first shown", function()
