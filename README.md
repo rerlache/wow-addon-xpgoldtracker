@@ -1,6 +1,22 @@
-# XPGoldTracker
+<h1 align="center">XPGoldTracker</h1>
 
-Lightweight experience and gold tracking for **World of Warcraft: Forever**, Interface **16001** (Patch 1.60.1). Forever uses a modern Retail/Midnight-based engine, not Classic Era. This addon does not claim support for other clients.
+<p align="center">Lightweight XP and gold tracking for <strong>World of Warcraft: Forever</strong>, Interface <strong>16001</strong> (Patch 1.60.1).</p>
+
+<p align="center">
+	<a href="https://github.com/rerlache/wow-addon-xpgoldtracker/releases"><img src="https://img.shields.io/github/v/release/rerlache/wow-addon-xpgoldtracker?style=flat-square&amp;color=d4af37&amp;label=release" alt="Latest release"></a>
+	<a href="https://github.com/rerlache/wow-addon-xpgoldtracker/releases"><img src="https://img.shields.io/github/downloads/rerlache/wow-addon-xpgoldtracker/total?style=flat-square&amp;color=2ea44f&amp;label=downloads" alt="Total downloads"></a>
+	<a href="https://github.com/rerlache/wow-addon-xpgoldtracker/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/rerlache/wow-addon-xpgoldtracker/validate.yml?branch=main&amp;style=flat-square&amp;label=build" alt="Validation workflow status"></a>
+	<img src="https://img.shields.io/badge/interface-16001-blue?style=flat-square" alt="WoW interface 16001">
+	<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-d4af37?style=flat-square" alt="MIT license"></a>
+</p>
+
+<p align="center">
+	<a href="#xpgoldtracker">README</a> ·
+	<a href="CONTRIBUTING.md">Contributing</a> ·
+	<a href="LICENSE">License</a>
+</p>
+
+Forever uses a modern Retail/Midnight-based engine, not Classic Era. This addon does not claim support for other clients.
 
 ## Features
 
@@ -13,13 +29,15 @@ Lightweight experience and gold tracking for **World of Warcraft: Forever**, Int
 - Draggable minimap button outside the rim: left-click toggles both windows; right-click toggles settings.
 - Per-character settings, counters, positions, and English/German localization.
 
+Lifetime XP is retained in saved data. Gold/hour, historical logs, and additional lifetime XP views are not implemented. Existing saved kill counters are retained but are not used in the mob estimate.
+
 ## Screenshots
 
 ### In-game windows
 
 <table>
 	<tr>
-		<th>XP frame <small>(earlier capture; bar labels/layout have since changed)</small></th>
+		<th>XP frame</th>
 		<th>Gold and XP frames</th>
 	</tr>
 	<tr>
@@ -59,12 +77,6 @@ Lightweight experience and gold tracking for **World of Warcraft: Forever**, Int
 		<td><a href="Assets/XPGoldTracker-Transparent-Context.png"><img src="Assets/XPGoldTracker-Transparent-Context.png" alt="Transparent addon windows and the farm-session context menu" width="100%"></a></td>
 	</tr>
 </table>
-
-Lifetime XP is retained in saved data. Gold/hour, historical logs, and additional lifetime XP views are not implemented. Existing saved kill counters are retained but are not used in the mob estimate.
-
-## License
-
-XPGoldTracker is distributed under the [MIT License](LICENSE).
 
 ## Installation
 
@@ -111,9 +123,14 @@ Loot-quality counts describe items looted during the current farm session, inclu
 
 The previous `/xgg`, `/xggo`, `/xggxp`, and `/xgggold` commands remain available as aliases, including `/xgggold reset`.
 
+## License
+
+XPGoldTracker is distributed under the [MIT License](LICENSE).
+
 Background transparency is separate from text visibility: **100% means a fully transparent background**, not invisible text. Window height is increased when needed to prevent the selected font size from overlapping rows.
 
-## Compatibility and limitations
+<details>
+<summary>Compatibility and limitations</summary>
 
 - Actual money and XP events are the primary data source. If registration fails, only the affected tracking path uses a one-second fallback. Polling sees **net changes** and cannot distinguish income from expenses occurring within the same interval.
 - Missing, failing, non-finite, and secret API samples are not treated as zero. After a gap, tracking establishes a fresh baseline rather than inventing gains or losses. Changes during that gap cannot be recovered.
@@ -126,6 +143,8 @@ Background transparency is separate from text visibility: **100% means a fully t
 - Item loot is counted from the client's localized self-loot messages. Vendor prices are not market prices; sales are reconciled conservatively from item-count drops and actual money gains while a merchant is open. Items sold outside a merchant, stored/transferred, or used are not reconciled, and untracked pre-existing inventory is not assigned item value.
 - Pending quality lookups are limited to 500 item types per farm session; further items without cached quality remain **Unknown**. Quality breakdowns are farm-session statistics, not lifetime totals.
 
+</details>
+
 ## Development and verification
 
 Runtime files follow [XPGoldTracker.toc](XPGoldTracker.toc): locale tables, constants/utilities/bootstrap, remaining Core modules, then UI. Core owns data and game events; UI receives internal callbacks and uses public Core mutators. There are no bundled libraries.
@@ -134,9 +153,12 @@ From the repository root, use `lua5.1 spec/validate.lua`, `lua5.1 spec/run.lua`,
 
 VS Code recommendations are in [.vscode/extensions.json](.vscode/extensions.json). The WoW API extension automatically resolves its installed annotation path, including version changes; do not copy another machine's extension path. Its Lua environment deliberately omits standalone file APIs; the test harness isolates those APIs explicitly. Existing personal terminal settings are not required to run tests or CI.
 
-Build an installable archive with `pwsh -File scripts/Package.ps1`. It uses the manifest as an allowlist and produces an archive under `dist/` with the required top-level folder, excluding tests, CI files, and editor configuration. GitHub Actions validates, lints, tests, and uploads this archive; nothing is automatically published to an addon service.
+Build an installable archive locally with `pwsh -File scripts/Package.ps1`. It uses the manifest as an allowlist and produces an archive under `dist/` with the required top-level folder, excluding tests, CI files, and editor configuration.
 
-### Required Forever smoke test before release
+Create and push an **annotated stable tag** in `vMAJOR.MINOR.PATCH` format to publish. The release workflow rejects lightweight/prerelease tags and checks the tag against the TOC version and the matching top section in `CHANGELOG.md`, then extracts those notes and runs all tests before publishing to GitHub and CurseForge for World of Warcraft: Forever. Set `X-Curse-Project-ID` in the TOC and configure the GitHub Actions secret `CF_API_TOKEN`. The CurseForge project must exist and be approved; do not create or push the release tag until the token is configured. The ordinary validation workflow runs on branch pushes, pull requests, and manual dispatch—not tag pushes—so release checks are not duplicated.
+
+<details>
+<summary>Required Forever smoke test before release</summary>
 
 1. Back up existing character SavedVariables. Test both a fresh character database and a migrated one.
 2. Verify login/reload flags with EventTrace; `/xgt debug` logs world-entry arguments.
@@ -146,3 +168,5 @@ Build an installable archive with `pwsh -File scripts/Package.ps1`. It uses the 
 6. Exercise General/XP/Gold settings, long German labels, UI scale changes, frame dragging, minimap dragging, and hiding/showing windows. Check minimum/maximum sizes and fonts; verify rested and un-rested XP bar labels, bonus segment, and bonus amount.
 7. Attempt options opening in combat and after combat. Check played time before and after a level-up.
 8. Use BugSack/BugGrabber or `/console scriptErrors 1`; enable `/console taintLog 1` for the test and verify no new addon errors or blocked actions.
+
+</details>

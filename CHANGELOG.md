@@ -13,8 +13,6 @@
 - Add screenshot documentation and retain Forever Interface 16001.
 - Include the MIT license in the release archive.
 
-Automated validation and the isolated Lua tests pass. Complete the Forever in-game smoke test in [README.md](README.md) before publishing; automated tests cannot verify client-specific UI behavior or taint.
-
 ## 0.8.0
 
 - Fix API-wrapper namespace, early logger calls, and missing game-event registration.

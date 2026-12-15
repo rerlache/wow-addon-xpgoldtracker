@@ -1,12 +1,12 @@
-name: Release Addon
+name: Release XPGoldTracker
 
 on:
   push:
     tags:
-      - 'v*' # Wird ausgelöst, sobald du einen Tag wie v1.0.0 pushst
+      - 'v*'
 
 permissions:
-  contents: write # Nötig, um Releases und Assets zu erstellen
+  contents: write
 
 jobs:
   build-and-release:
@@ -15,25 +15,39 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Install Lua 5.1 & Luacheck
+      - name: Validate release metadata and CurseForge configuration
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          ./scripts/PrepareRelease.ps1 -Tag $env:RELEASE_TAG
+          $tagObjectType = git cat-file -t "refs/tags/$env:RELEASE_TAG"
+          if ($LASTEXITCODE -ne 0 -or $tagObjectType.Trim() -ne 'tag') {
+              throw 'Use an annotated Git tag (git tag -a) for releases.'
+          }
+          if ([string]::IsNullOrWhiteSpace($env:CF_API_TOKEN)) {
+              throw 'Set the CF_API_TOKEN Actions secret before publishing a release.'
+          }
+
+      - name: Install Lua 5.1 and Luacheck
         run: |
           sudo apt-get update
-          sudo apt-get install -y lua5.1 luarocks
-          sudo luarocks install luacheck
+          sudo apt-get install -y lua5.1 lua-check
 
-      - name: Validate & Test
+      - name: Validate and test
         run: |
           lua5.1 spec/validate.lua
           lua5.1 spec/run.lua
           luacheck Core UI Locales spec
 
-      - name: Package Addon
-        shell: pwsh
-        run: ./scripts/Package.ps1
-
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+      - name: Publish to CurseForge and create GitHub Release
+        uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # BigWigs Packager v2.7.0
         with:
-          files: dist/*.zip
-          generate_release_notes: true # Erstellt automatisch Release Notes aus deinen Commits/PRs
+          args: -g forever
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          GH_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}

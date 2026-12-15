@@ -2,6 +2,8 @@ name: Validate and package
 
 on:
   push:
+    branches:
+      - '**'
   pull_request:
   workflow_dispatch:
 

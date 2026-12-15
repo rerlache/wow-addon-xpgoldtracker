@@ -1,0 +1,16 @@
+package-as: XPGoldTracker
+manual-changelog:
+  filename: .release-notes.md
+  markup-type: markdown
+ignore:
+  - .github
+  - .vscode
+  - .gitignore
+  - .luacheckrc
+  - .pkgmeta
+  - .release-notes.md
+  - dist
+  - Helpers
+  - scripts
+  - spec
+  - XPGoldTracker.tga
