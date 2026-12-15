@@ -90,6 +90,7 @@
         "ForEach-Object": true,
         "Test-Path": true,
         "&": true,
-        "py": true
+        "py": true,
+        "git tag": true
     }
 }

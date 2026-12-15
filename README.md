@@ -19,7 +19,7 @@ Lightweight experience and gold tracking for **World of Warcraft: Forever**, Int
 
 <table>
 	<tr>
-		<th>XP frame <small>(rested bonus not active in this capture)</small></th>
+		<th>XP frame <small>(earlier capture; bar labels/layout have since changed)</small></th>
 		<th>Gold and XP frames</th>
 	</tr>
 	<tr>
@@ -61,6 +61,10 @@ Lightweight experience and gold tracking for **World of Warcraft: Forever**, Int
 </table>
 
 Lifetime XP is retained in saved data. Gold/hour, historical logs, and additional lifetime XP views are not implemented. Existing saved kill counters are retained but are not used in the mob estimate.
+
+## License
+
+XPGoldTracker is distributed under the [MIT License](LICENSE).
 
 ## Installation
 
@@ -126,7 +130,7 @@ Background transparency is separate from text visibility: **100% means a fully t
 
 Runtime files follow [XPGoldTracker.toc](XPGoldTracker.toc): locale tables, constants/utilities/bootstrap, remaining Core modules, then UI. Core owns data and game events; UI receives internal callbacks and uses public Core mutators. There are no bundled libraries.
 
-From the repository root, use `lua5.1 spec/validate.lua`, `lua5.1 spec/run.lua`, and `luacheck Core UI Locales spec` (or `lua` when it is Lua 5.1). The manifest check also compiles runtime files and checks namespace, load order, and Core/UI separation. The isolated tests exercise cold startup, migrations, API failures/secrets, event fallback, sessions, resets, level-ups, settings, minimap behavior, and lazy UI. They do **not** substitute for running inside Forever.
+From the repository root, use `lua5.1 spec/validate.lua`, `lua5.1 spec/run.lua`, and `luacheck Core UI Locales spec` (or `lua` when it is Lua 5.1). The manifest check also compiles runtime files and checks namespace, load order, and Core/UI separation. The isolated tests exercise cold startup, migrations, API failures/secrets, event fallback, sessions, resets, level-ups, mob XP estimates, rested XP, loot-quality counts, settings, minimap behavior, and lazy UI. They do **not** substitute for running inside Forever.
 
 VS Code recommendations are in [.vscode/extensions.json](.vscode/extensions.json). The WoW API extension automatically resolves its installed annotation path, including version changes; do not copy another machine's extension path. Its Lua environment deliberately omits standalone file APIs; the test harness isolates those APIs explicitly. Existing personal terminal settings are not required to run tests or CI.
 
@@ -139,6 +143,6 @@ Build an installable archive with `pwsh -File scripts/Package.ps1`. It uses the 
 3. Loot single and stacked items, verify delayed vendor prices, sell tracked items to a merchant, and check that actual cash plus remaining item value does not double-count; also spend gold, earn XP, level up, and toggle tracking off/on.
 4. Confirm `/reload` keeps both sessions, relog resets them, and zoning resets neither.
 5. Start a new farm session: gold and item-session stats reset; XP and lifetime totals stay intact.
-6. Exercise General/XP/Gold settings, long German labels, UI scale changes, frame dragging, minimap dragging, and hiding/showing windows. Check minimum/maximum sizes and fonts.
+6. Exercise General/XP/Gold settings, long German labels, UI scale changes, frame dragging, minimap dragging, and hiding/showing windows. Check minimum/maximum sizes and fonts; verify rested and un-rested XP bar labels, bonus segment, and bonus amount.
 7. Attempt options opening in combat and after combat. Check played time before and after a level-up.
 8. Use BugSack/BugGrabber or `/console scriptErrors 1`; enable `/console taintLog 1` for the test and verify no new addon errors or blocked actions.

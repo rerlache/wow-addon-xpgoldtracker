@@ -1,15 +1,19 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 (2026-12-15)
 
-- Show current XP at the left of the progress bar and add a rested-XP bonus segment with its actual bonus amount.
-- Refresh the gold window with sections and colored farm-session loot counts by item quality; preserve older unclassified counts during the schema-5 migration.
-- Show an approximate mob count to the next level based on up to the last ten recognized XP-awarding kills.
-- Rename the addon, installation folder, and release artifact from XPGoldGained to XPGoldTracker.
-- Add `/xgt` commands while preserving existing `/xgg` aliases.
-- Document the one-time per-character SavedVariables file copy required when upgrading; preserve `XPGoldDB` and migrate existing data additively.
-- Add KiwiFarm-style two-column GoldFrame with a right-click reset/settings menu.
-- Track looted item counts and vendor values separately from cash, migrate SavedVariables to schema 4, and move matched vendor sales from item value to actual cash without double-counting.
+- Add a rested-XP overlay and show the current XP at the left and total XP required at the right of the XP bar.
+- Estimate mobs to level from up to the 10 most recent recognized mob-kill XP awards; quest XP is excluded.
+- Refresh the GoldFrame with farm-session and lifetime sections, colored loot counts by quality, and colored gold/silver/copper values.
+- Track loot quality for the current farm session, preserve older unclassified counts as Unknown, and migrate SavedVariables additively to schema 5.
+- Track item loot and vendor value separately from cash; matched vendor sales move item value into actual cash without double-counting.
+- Add a KiwiFarm-style context menu for farm-session reset and Settings; keep the reset available in Blizzard Settings.
+- Rename the addon, installation folder, and release artifact to XPGoldTracker; add `/xgt` commands while retaining the legacy `/xgg` aliases.
+- Document the one-time per-character SavedVariables copy needed when upgrading from XPGoldGained.
+- Add screenshot documentation and retain Forever Interface 16001.
+- Include the MIT license in the release archive.
+
+Automated validation and the isolated Lua tests pass. Complete the Forever in-game smoke test in [README.md](README.md) before publishing; automated tests cannot verify client-specific UI behavior or taint.
 
 ## 0.8.0
 
@@ -23,5 +27,3 @@
 - Remove kill tracking from the interface while retaining old counters.
 - Add Lua-5.1 regression tests, manifest/architecture validation, lint configuration, CI, and clean release packaging.
 - Retain Forever Interface 16001 and per-character SavedVariables. Remove the placeholder distribution project ID.
-
-This release requires the Forever smoke tests documented in [README.md](README.md) before publication. Automated tests cannot verify protected UI or actual client API behavior.

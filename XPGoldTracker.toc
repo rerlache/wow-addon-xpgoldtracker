@@ -4,7 +4,7 @@
 ## Notes: Track experience, gold income, expenses, and looted item value.
 ## Notes-deDE: Erfasst Erfahrung, Goldeinnahmen, Ausgaben und Itemwerte.
 ## Author: rerlache
-## Version: 0.8.0
+## Version: 1.0.0
 ## SavedVariablesPerCharacter: XPGoldDB
 ## X-Forever-Core: v1.18.4
 
