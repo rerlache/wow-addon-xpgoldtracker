@@ -1,0 +1,73 @@
+name: Bug report
+description: Report a reproducible problem with XPGoldTracker.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve XPGoldTracker. Please search existing issues first and remove any personal or account-identifying information from logs and screenshots.
+
+  - type: input
+    id: addon-version
+    attributes:
+      label: Addon version
+      description: Find this in XPGoldTracker.toc or the AddOns list.
+      placeholder: "1.0.0"
+    validations:
+      required: true
+
+  - type: input
+    id: client-version
+    attributes:
+      label: WoW client and interface version
+      description: XPGoldTracker targets World of Warcraft Forever. In game, run /dump select(4, GetBuildInfo()) to report the interface number.
+      placeholder: "Forever 1.60.1 — Interface 16001"
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Describe the issue and where you saw it.
+      placeholder: A clear description of the problem.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: List the actions that consistently trigger the problem.
+      placeholder: |
+        1. Log in with...
+        2. Open...
+        3. Observe...
+      render: markdown
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      placeholder: What did you expect to happen?
+    validations:
+      required: true
+
+  - type: textarea
+    id: errors
+    attributes:
+      label: Lua error or relevant logs
+      description: Paste the full error and stack trace, if available. You can enable /console scriptErrors 1 or use BugSack/BugGrabber.
+      render: text
+    validations:
+      required: false
+
+  - type: textarea
+    id: extra-context
+    attributes:
+      label: Screenshots or additional context
+      description: Attach screenshots if they help explain the problem. Remove character names or other private information first.
+    validations:
+      required: false
