@@ -15,6 +15,13 @@ function API.GetUnitXP() return numberFrom(UnitXP, "player") end
 
 function API.GetUnitXPMax() return numberFrom(UnitXPMax, "player") end
 
+function API.GetRestedBonusXP()
+    local exhaustion = numberFrom(GetXPExhaustion)
+    if exhaustion == nil then return nil end
+    -- GetXPExhaustion is spent by base XP plus the equal rested bonus.
+    return math.floor(exhaustion / 2)
+end
+
 function API.GetUnitLevel()
     local level = numberFrom(UnitLevel, "player")
     return level and level > 0 and level or nil

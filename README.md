@@ -5,7 +5,7 @@ Lightweight experience and gold tracking for **World of Warcraft: Forever**, Int
 ## Features
 
 - Separate draggable XP and gold windows, created only when needed.
-- XP progress, session duration, remaining XP, estimated time, and approximate mob kills to the next level.
+- XP progress with a rested-bonus overlay and exact bonus amount, session duration, remaining XP, estimated time, and approximate mob kills to the next level.
 - Gold cash income and expenses, loot item counts, and vendor-sell-value estimates for unsold tracked loot, with session and lifetime totals.
 - GoldFrame with separate farm and lifetime sections, colored loot-quality counts, and a right-click reset/settings menu.
 - Total played time and time at the current level when supplied by the client.

@@ -57,6 +57,9 @@ end
 local function xpUpdate(unit)
     if unit == "player" then ns.Tracking.TrackXP() end
 end
+local function restedXPChanged()
+    if ns.started then ns:FireCallback("TRACKING_CHANGED") end
+end
 local function levelUp(newLevel)
     if not ns.started then return end
     ns.Tracking.MobLevelUp(newLevel)
@@ -77,6 +80,8 @@ local function addonLoaded(loadedName)
     Events.Register("PLAYER_REGEN_ENABLED", safeUI)
     Events.Register("PLAYER_LOGOUT", logout)
     Events.Register("TIME_PLAYED_MSG", ns.PlayedTime.Receive)
+    Events.Register("UPDATE_EXHAUSTION", restedXPChanged)
+    Events.Register("PLAYER_UPDATE_RESTING", restedXPChanged)
     fallbackMoney = not Events.Register("PLAYER_MONEY", ns.Tracking.TrackMoney)
     fallbackXP = not Events.Register("PLAYER_XP_UPDATE", xpUpdate)
     if not Events.Register("PLAYER_LEVEL_UP", levelUp) then fallbackXP = true end

@@ -92,6 +92,7 @@ function ns:GetSnapshot()
     snapshot.level = self.API.GetUnitLevel()
     snapshot.currentXP = self.API.GetUnitXP()
     snapshot.requiredXP = self.API.GetUnitXPMax()
+    snapshot.restedBonusXP = self.API.GetRestedBonusXP()
     snapshot.maxLevel = self.API.IsMaxLevel()
     snapshot.totalPlayed, snapshot.levelPlayed = self.PlayedTime.Get()
     return snapshot -- Read-only, reused until the next snapshot; never retain it in UI.

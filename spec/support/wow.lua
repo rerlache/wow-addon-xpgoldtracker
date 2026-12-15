@@ -39,6 +39,7 @@ function Mock.New(saved, options)
     env.GetMoney = function() return world.money end
     env.UnitXP = function() return world.xp end
     env.UnitXPMax = function() return world.xpMax end
+    env.GetXPExhaustion = function() return world.restedXP end
     env.UnitLevel = function() return world.level end
     env.UnitName = function() return "Tester" end
     env.GetMaxPlayerLevel = function() return 60 end

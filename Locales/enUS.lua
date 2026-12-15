@@ -50,6 +50,7 @@ ns.Locales.enUS = {
     SESSION_DURATION = "Session: %s",
     XP_LEVEL = "Level %d",
     CURRENT_XP = "XP: %s / %s",
+    RESTED_BONUS = "Rested: +%s XP",
     REMAINING_XP = "Remaining: %s",
     XP_RATE = "XP/hour: %s",
     ETA = "Next level: %s",

@@ -49,6 +49,7 @@ ns.Locales.deDE = {
     SESSION_DURATION = "Sitzungs Zeit: %s",
     XP_LEVEL = "Stufe %d",
     CURRENT_XP = "EP: %s / %s",
+    RESTED_BONUS = "Erholt: +%s EP",
     REMAINING_XP = "Verbleibend: %s",
     XP_RATE = "EP/Stunde: %s",
     ETA = "Nächste Stufe: %s",

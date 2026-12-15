@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Show current XP at the left of the progress bar and add a rested-XP bonus segment with its actual bonus amount.
 - Refresh the gold window with sections and colored farm-session loot counts by item quality; preserve older unclassified counts during the schema-5 migration.
 - Show an approximate mob count to the next level based on up to the last ten recognized XP-awarding kills.
 - Rename the addon, installation folder, and release artifact from XPGoldGained to XPGoldTracker.

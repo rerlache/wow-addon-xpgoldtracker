@@ -41,6 +41,7 @@ test("event dispatcher really registers game events", function()
     assert(w.registrations.PLAYER_MONEY, "PLAYER_MONEY is not registered")
     assert(w.registrations.PLAYER_ENTERING_WORLD, "world-entry event is not registered")
     assert(w.registrations.CHAT_MSG_LOOT, "CHAT_MSG_LOOT is not registered")
+    assert(w.registrations.UPDATE_EXHAUSTION, "UPDATE_EXHAUSTION is not registered")
     assert(w.registrations.MERCHANT_SHOW, "MERCHANT_SHOW is not registered")
 end)
 
@@ -647,6 +648,39 @@ test("played-time clocks are displayed in the XP frame", function()
     equal(xp.mobsText.point[3], -16 - (w.ns.Database.GetSetting("xpFontSize") + 6) * 3)
     equal(xp.mobsText.width, columnWidth)
     equal(xp.mobsText.justify, "CENTER")
+    equal(xp.currentXPText.point[1], "LEFT")
+    equal(xp.currentXPText.point[4], 8)
+    equal(xp.currentXPText.point[2], xp.bar)
+end)
+
+test("rested bar shows actual bonus XP and caps its segment at the next level", function()
+    local w = Mock.New():Load():Start()
+    local xp = w.ns.UI.windows.xp
+    equal(xp.restedBar:IsShown(), false)
+    equal(xp.restedText:GetText(), "")
+    w.restedXP = 800
+    w:Fire("UPDATE_EXHAUSTION")
+    equal(w.ns.API.GetRestedBonusXP(), 400)
+    equal(xp.restedBar:IsShown(), true)
+    equal(xp.restedBar.point[2], xp.bar)
+    equal(xp.restedBar.point[4], 0.9 * xp.bar:GetWidth())
+    assert(math.abs(xp.restedBar.width - 0.1 * xp.bar:GetWidth()) < 0.001)
+    equal(xp.restedText:GetText(), w.ns.L.RESTED_BONUS:format("400"))
+    w.restedXP = nil
+    w:Fire("UPDATE_EXHAUSTION")
+    equal(xp.restedBar:IsShown(), false)
+    equal(xp.restedText:GetText(), "")
+end)
+
+test("rested bonus API rejects secret and malformed values", function()
+    local w = Mock.New():Load():Start()
+    equal(w.ns.API.GetRestedBonusXP(), nil)
+    w.restedXP = 101
+    equal(w.ns.API.GetRestedBonusXP(), 50)
+    w.secret = 101; w.restedXP = w.secret
+    equal(w.ns.API.GetRestedBonusXP(), nil)
+    w.secret = nil; w.restedXP = math.huge
+    equal(w.ns.API.GetRestedBonusXP(), nil)
 end)
 
 test("disabled statistics windows remain uncreated until first shown", function()
