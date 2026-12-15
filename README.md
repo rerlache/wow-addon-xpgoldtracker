@@ -5,7 +5,7 @@ Lightweight experience and gold tracking for **World of Warcraft: Forever**, Int
 ## Features
 
 - Separate draggable XP and gold windows, created only when needed.
-- XP progress, session XP/hour, session duration, remaining XP, and estimated time to the next level.
+- XP progress, session duration, remaining XP, estimated time, and approximate mob kills to the next level.
 - Gold cash income and expenses, loot item counts, and vendor-sell-value estimates for unsold tracked loot, with session and lifetime totals.
 - KiwiFarm-style two-column GoldFrame; right-click it for a farm-session reset or Settings.
 - Total played time and time at the current level when supplied by the client.
@@ -13,7 +13,7 @@ Lightweight experience and gold tracking for **World of Warcraft: Forever**, Int
 - Draggable minimap button outside the rim: left-click toggles both windows; right-click toggles settings.
 - Per-character settings, counters, positions, and English/German localization.
 
-Lifetime XP is retained in saved data. Gold/hour, historical logs, and additional lifetime XP views are not implemented. Kill tracking is deliberately removed from the UI pending a separate Forever API feasibility check; existing saved kill counters are retained.
+Lifetime XP is retained in saved data. Gold/hour, historical logs, and additional lifetime XP views are not implemented. Existing saved kill counters are retained but are not used in the mob estimate.
 
 ## Installation
 
@@ -69,6 +69,7 @@ Background transparency is separate from text visibility: **100% means a fully t
 - Opening Blizzard options is blocked during combat. Ordinary addon statistics windows remain usable. Deferred category registration retries after combat without unexpectedly opening the panel.
 - Future SavedVariables schema versions are left untouched and tracking is disabled. Supported old schemas migrate additively; counters and valid settings are preserved.
 - Played time remains unavailable until a valid `TIME_PLAYED_MSG`. A level-up resets the local level clock without issuing ambiguous overlapping played-time requests.
+- The approximate mob count uses the average XP of up to the last 10 recognized, named mob-kill messages; quest XP is excluded. It resets on level-up, reload, or when XP tracking is toggled. Unsupported or secret messages and kills awarding no XP are not counted. Client event and message formats must be verified in Forever; the estimate can be unavailable or incomplete.
 - Item loot is counted from the client's localized self-loot messages. Vendor prices are not market prices; sales are reconciled conservatively from item-count drops and actual money gains while a merchant is open. Items sold outside a merchant, stored/transferred, or used are not reconciled, and untracked pre-existing inventory is not assigned item value.
 
 ## Development and verification

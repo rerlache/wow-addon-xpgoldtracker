@@ -88,7 +88,9 @@ end
 function Tracking.MobLevelUp(newLevel)
     newLevel = ns.Utils.NonNegative(newLevel)
     if not newLevel or newLevel == 0 then
-        newLevel = mobLevel and (mobLevel + 1) or ns.API.GetUnitLevel()
+        local currentLevel = ns.API.GetUnitLevel()
+        clearMobSamples(currentLevel and math.max(currentLevel, mobLevel or currentLevel) or mobLevel)
+        return
     end
     if newLevel and (not mobLevel or newLevel > mobLevel) then clearMobSamples(newLevel) end
 end

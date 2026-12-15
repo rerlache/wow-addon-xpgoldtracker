@@ -265,6 +265,37 @@ test("mob samples reset at level-up without accepting the old level", function()
     equal(w.ns:GetSnapshot().mobXPCount, 1)
 end)
 
+test("missing level event arguments never lock out valid mob samples", function()
+    local w = Mock.New():Load():Start()
+    w.level, w.xp, w.xpMax = 11, 50, 1200
+    w:Fire("PLAYER_XP_UPDATE", "player")
+    w:Fire("PLAYER_LEVEL_UP")
+    w:Fire("CHAT_MSG_COMBAT_XP_GAIN", "Wolf dies, you gain 40 experience.")
+    equal(w.ns:GetSnapshot().mobXPCount, 1)
+end)
+
+test("secret and malformed mob messages are ignored", function()
+    local w = Mock.New():Load():Start()
+    w.secret = "Wolf dies, you gain 50 experience."
+    w:Fire("CHAT_MSG_COMBAT_XP_GAIN", w.secret)
+    w:Fire("CHAT_MSG_COMBAT_XP_GAIN", "Wolf dies, you gain 0 experience.")
+    w:Fire("CHAT_MSG_COMBAT_XP_GAIN", "You gain 30 experience.")
+    equal(w.ns:GetSnapshot().mobXPCount, 0)
+    w.secret = nil
+    w:Fire("CHAT_MSG_COMBAT_XP_GAIN", "Wolf dies, you gain 50 experience.")
+    w:Fire("CHAT_MSG_COMBAT_XP_GAIN", "Wolf dies, you gain 50 experience.")
+    equal(w.ns:GetSnapshot().mobXPCount, 2)
+end)
+
+test("mob estimator is unavailable without any supported format", function()
+    local w = Mock.New():Load()
+    w.env.COMBATLOG_XPGAIN_FIRSTPERSON = nil
+    w.env.COMBATLOG_XPGAIN_FIRSTPERSON_GROUP = nil
+    w.env.COMBATLOG_XPGAIN_EXHAUSTION1 = nil
+    w:Start()
+    equal(w.ns.UI.windows.xp.mobsText:GetText(), w.ns.L.MOBS_TO_LEVEL:format(w.ns.L.UNAVAILABLE))
+end)
+
 for _, levelEventFirst in ipairs({ true, false }) do
     test("level-up counts 150 XP exactly once; level event first=" .. tostring(levelEventFirst), function()
         local w = Mock.New():Load():Start()

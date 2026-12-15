@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Show an approximate mob count to the next level based on up to the last ten recognized XP-awarding kills.
 - Rename the addon, installation folder, and release artifact from XPGoldGained to XPGoldTracker.
 - Add `/xgt` commands while preserving existing `/xgg` aliases.
 - Document the one-time per-character SavedVariables file copy required when upgrading; preserve `XPGoldDB` and migrate existing data additively.
