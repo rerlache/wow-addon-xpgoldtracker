@@ -9,8 +9,8 @@ local function create()
     end
     frame.levelText:SetJustifyH("CENTER")
     frame.remainingText:SetJustifyH("RIGHT")
-    frame.levelPlayed:SetJustifyH("CENTER")
-    frame.etaText:SetJustifyH("RIGHT")
+    frame.levelPlayed:SetJustifyH("RIGHT")
+    frame.etaText:SetJustifyH("CENTER")
     frame.mobsText:SetJustifyH("CENTER")
     frame.bar = CreateFrame("StatusBar", nil, frame)
     frame.bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
@@ -31,6 +31,9 @@ local function create()
     frame.currentXPText = UI.Label(frame.bar)
     frame.currentXPText:SetJustifyH("LEFT")
     frame.labels[#frame.labels + 1] = frame.currentXPText
+    frame.requiredXPText = UI.Label(frame.bar)
+    frame.requiredXPText:SetJustifyH("RIGHT")
+    frame.labels[#frame.labels + 1] = frame.requiredXPText
     return frame
 end
 
@@ -52,14 +55,19 @@ local function apply(frame)
     frame.bar:SetPoint("TOPLEFT", 12, -12 - row)
     frame.bar:SetSize(width - 24, row)
     frame.restedText:ClearAllPoints()
-    frame.restedText:SetPoint("TOPRIGHT", frame.bar, "TOPRIGHT", -8, 0)
-    frame.restedText:SetWidth((width - 24) / 2)
+    local barColumnWidth = (width - 24) / 3
+    frame.restedText:SetPoint("CENTER", frame.bar, "CENTER")
+    frame.restedText:SetJustifyH("CENTER")
+    frame.restedText:SetWidth(barColumnWidth)
     frame.currentXPText:ClearAllPoints()
     frame.currentXPText:SetPoint("LEFT", frame.bar, "LEFT", 8, 0)
-    frame.currentXPText:SetWidth((width - 24) / 2)
+    frame.currentXPText:SetWidth(barColumnWidth)
+    frame.requiredXPText:ClearAllPoints()
+    frame.requiredXPText:SetPoint("RIGHT", frame.bar, "RIGHT", -8, 0)
+    frame.requiredXPText:SetWidth(barColumnWidth)
     frame.totalPlayed:SetPoint("TOPLEFT", 12, -16 - row * 2)
-    frame.levelPlayed:SetPoint("TOPLEFT", 12 + columnWidth, -16 - row * 2)
-    frame.etaText:SetPoint("TOPLEFT", 12 + columnWidth * 2, -16 - row * 2)
+    frame.etaText:SetPoint("TOPLEFT", 12 + columnWidth, -16 - row * 2)
+    frame.levelPlayed:SetPoint("TOPLEFT", 12 + columnWidth * 2, -16 - row * 2)
     frame.mobsText:ClearAllPoints()
     frame.mobsText:SetPoint("TOPLEFT", 12 + columnWidth, -16 - row * 3)
 end
@@ -67,7 +75,8 @@ end
 local function render(frame, data)
     frame.levelText:SetText(data.level and L.XP_LEVEL:format(data.level) or L.UNAVAILABLE)
     if data.currentXP and data.requiredXP and data.requiredXP > 0 then
-        frame.currentXPText:SetText(L.CURRENT_XP:format(U.FormatNumber(data.currentXP), U.FormatNumber(data.requiredXP)))
+        frame.currentXPText:SetText(L.CURRENT_XP:format(U.FormatNumber(data.currentXP)))
+        frame.requiredXPText:SetText(L.TOTAL_XP:format(U.FormatNumber(data.requiredXP)))
         frame.remainingText:SetText(L.REMAINING_XP:format(U.FormatNumber(math.max(0, data.requiredXP - data.currentXP))))
         frame.bar:SetValue(math.max(0, math.min(1, data.currentXP / data.requiredXP)))
         local restedBonus = U.NonNegative(data.restedBonusXP)
@@ -94,6 +103,7 @@ local function render(frame, data)
         frame.restedBar:Hide()
         frame.restedText:SetText("")
         frame.currentXPText:SetText(data.maxLevel and L.MAX_LEVEL or L.UNAVAILABLE)
+        frame.requiredXPText:SetText("")
         frame.remainingText:SetText("")
     end
     local mobs = L.CALCULATING

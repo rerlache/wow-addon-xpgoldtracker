@@ -13,6 +13,53 @@ Lightweight experience and gold tracking for **World of Warcraft: Forever**, Int
 - Draggable minimap button outside the rim: left-click toggles both windows; right-click toggles settings.
 - Per-character settings, counters, positions, and English/German localization.
 
+## Screenshots
+
+### In-game windows
+
+<table>
+	<tr>
+		<th>XP frame <small>(rested bonus not active in this capture)</small></th>
+		<th>Gold and XP frames</th>
+	</tr>
+	<tr>
+		<td><a href="Assets/XPGoldTracker-XPBar.png"><img src="Assets/XPGoldTracker-XPBar.png" alt="XP frame showing level progress, played time, and mob estimate" width="100%"></a></td>
+		<td><a href="Assets/XPGoldTracker-GoldFarmInfo.png"><img src="Assets/XPGoldTracker-GoldFarmInfo.png" alt="Gold frame and XP frame displayed in game" width="100%"></a></td>
+	</tr>
+</table>
+
+### Settings
+
+<table>
+	<tr>
+		<th>General</th>
+		<th>XP frame</th>
+	</tr>
+	<tr>
+		<td><a href="Assets/XPGoldTracker-OptionsGeneral.png"><img src="Assets/XPGoldTracker-OptionsGeneral.png" alt="General addon settings" width="100%"></a></td>
+		<td><a href="Assets/XPGoldTracker-OptionsXP.png"><img src="Assets/XPGoldTracker-OptionsXP.png" alt="XP frame settings" width="100%"></a></td>
+	</tr>
+	<tr>
+		<th colspan="2">Gold frame</th>
+	</tr>
+	<tr>
+		<td colspan="2"><a href="Assets/XPGoldTracker-OptionsGold.png"><img src="Assets/XPGoldTracker-OptionsGold.png" alt="Gold frame settings" width="70%"></a></td>
+	</tr>
+</table>
+
+### Minimap and context menu
+
+<table>
+	<tr>
+		<th>Minimap button and tooltip</th>
+		<th>Transparent window and right-click menu</th>
+	</tr>
+	<tr>
+		<td><a href="Assets/XPGoldTracker-MinimapIcon.png"><img src="Assets/XPGoldTracker-MinimapIcon.png" alt="Minimap button with its interaction tooltip" width="100%"></a></td>
+		<td><a href="Assets/XPGoldTracker-Transparent-Context.png"><img src="Assets/XPGoldTracker-Transparent-Context.png" alt="Transparent addon windows and the farm-session context menu" width="100%"></a></td>
+	</tr>
+</table>
+
 Lifetime XP is retained in saved data. Gold/hour, historical logs, and additional lifetime XP views are not implemented. Existing saved kill counters are retained but are not used in the mob estimate.
 
 ## Installation
