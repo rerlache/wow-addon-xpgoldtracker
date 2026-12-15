@@ -1,0 +1,514 @@
+-- Standalone test APIs are not part of the WoW runtime annotations.
+---@diagnostic disable: duplicate-set-field
+---@diagnostic disable-next-line: undefined-global
+local io, dofile = io, dofile
+local Mock = dofile("spec/support/wow.lua")
+local failed, passed = 0, 0
+local function equal(actual, expected)
+    assert(actual == expected, "expected " .. tostring(expected) .. ", got " .. tostring(actual))
+end
+local function test(name, run)
+    local firstWorld = #Mock.Worlds + 1
+    local ok, err = pcall(function()
+        run()
+        for index = firstWorld, #Mock.Worlds do
+            local world = Mock.Worlds[index]
+            if not world.allowErrors then assert(#world.errors == 0, table.concat(world.errors, "\n")) end
+        end
+    end)
+    if ok then
+        passed = passed + 1
+        io.write("PASS ", name, "\n")
+    else
+        failed = failed + 1
+        io.write("FAIL ", name, ": ", tostring(err), "\n")
+    end
+end
+
+test("TOC cold load has no Lua errors", function()
+    Mock.New():Load()
+end)
+
+test("compatibility wrappers belong to API table", function()
+    local w = Mock.New():Load()
+    local ns = w.ns
+    equal(type(ns.API.GetMoney), "function")
+    equal(ns.API.GetMoney(), 1000)
+end)
+
+test("event dispatcher really registers game events", function()
+    local w = Mock.New():Load():Start()
+    assert(w.registrations.PLAYER_MONEY, "PLAYER_MONEY is not registered")
+    assert(w.registrations.PLAYER_ENTERING_WORLD, "world-entry event is not registered")
+end)
+
+test("disabled gold tracking never accumulates money", function()
+    local w = Mock.New():Load():Start()
+    w.ns.Database.SetSetting("enableGoldTracking", false)
+    w.money = 1250
+    w:Fire("PLAYER_MONEY")
+    w:Tick(1)
+    equal(w.env.XPGoldDB.session.moneyCopper, 0)
+end)
+
+test("SavedVariables are untouched until the matching ADDON_LOADED", function()
+    local w = Mock.New():Load()
+    equal(w.env.XPGoldDB, nil)
+    w:Fire("ADDON_LOADED", "OtherAddon")
+    equal(w.env.XPGoldDB, nil)
+    w:Fire("ADDON_LOADED", "XPGoldTracker")
+    equal(w.env.XPGoldDB.schemaVersion, 3)
+end)
+
+test("gold income and expenses are independent and samples idempotent", function()
+    local w = Mock.New():Load():Start()
+    w.money = 1250; w:Fire("PLAYER_MONEY"); w:Fire("PLAYER_MONEY")
+    w.money = 1100; w:Fire("PLAYER_MONEY")
+    equal(w.env.XPGoldDB.session.moneyCopper, 250)
+    equal(w.env.XPGoldDB.session.moneySpentCopper, 150)
+    equal(w.env.XPGoldDB.totals.moneyCopper, 250)
+end)
+
+test("turning gold tracking back on does not backfill disabled gains", function()
+    local w = Mock.New():Load():Start()
+    w.ns:SetSetting("enableGoldTracking", false)
+    w.money = 2000
+    w.ns:SetSetting("enableGoldTracking", true)
+    w.money = 2100; w:Fire("PLAYER_MONEY")
+    equal(w.env.XPGoldDB.session.moneyCopper, 100)
+end)
+
+test("invalid gold samples do not invent expenses or subsequent income", function()
+    local w = Mock.New():Load():Start()
+    w.money = nil; w:Fire("PLAYER_MONEY")
+    w.money = 1500; w:Fire("PLAYER_MONEY")
+    equal(w.env.XPGoldDB.session.moneySpentCopper, 0)
+    equal(w.env.XPGoldDB.session.moneyCopper, 0)
+    w.money = 1600; w:Fire("PLAYER_MONEY")
+    equal(w.env.XPGoldDB.session.moneyCopper, 100)
+end)
+
+test("secret numbers are rejected before use", function()
+    local w = Mock.New():Load():Start()
+    w.secret = 1234567
+    w.money, w.xp, w.level = w.secret, w.secret, w.secret
+    equal(w.ns.API.GetMoney(), nil)
+    equal(w.ns.API.GetUnitXP(), nil)
+    equal(w.ns.API.GetUnitLevel(), nil)
+    w:Fire("PLAYER_MONEY"); w:Fire("PLAYER_XP_UPDATE", "player")
+    equal(w.env.XPGoldDB.totals.moneySpentCopper, 0)
+    equal(w.env.XPGoldDB.totals.xp, 0)
+end)
+
+test("throwing APIs and non-finite numbers are unavailable, not zero", function()
+    local w = Mock.New():Load():Start()
+    w.env.GetMoney = function() error("unavailable") end
+    equal(w.ns.API.GetMoney(), nil)
+    w.env.GetMoney = function() return math.huge end
+    equal(w.ns.API.GetMoney(), nil)
+    w.env.GetMoney = function() return 0 / 0 end
+    equal(w.ns.API.GetMoney(), nil)
+end)
+
+test("XP events are filtered to the player", function()
+    local w = Mock.New():Load():Start()
+    w.xp = 950
+    w:Fire("PLAYER_XP_UPDATE", "party1")
+    equal(w.env.XPGoldDB.session.xp, 0)
+    w:Fire("PLAYER_XP_UPDATE", "player")
+    equal(w.env.XPGoldDB.session.xp, 50)
+end)
+
+for _, levelEventFirst in ipairs({ true, false }) do
+    test("level-up counts 150 XP exactly once; level event first=" .. tostring(levelEventFirst), function()
+        local w = Mock.New():Load():Start()
+        if levelEventFirst then w:Fire("PLAYER_LEVEL_UP", 11) end
+        w.level, w.xp, w.xpMax = 11, 50, 1200
+        w:Fire("PLAYER_XP_UPDATE", "player")
+        if not levelEventFirst then w:Fire("PLAYER_LEVEL_UP", 11) end
+        w:Tick(1)
+        w:Fire("PLAYER_XP_UPDATE", "player")
+        equal(w.env.XPGoldDB.session.xp, 150)
+        equal(w.env.XPGoldDB.session.xpThisLevel, 50)
+    end)
+end
+
+test("XP reset preceding the level API update retains the old baseline", function()
+    local w = Mock.New():Load():Start()
+    w.xp = 50; w:Fire("PLAYER_XP_UPDATE", "player")
+    w.level, w.xpMax = 11, 1200
+    w:Fire("PLAYER_LEVEL_UP", 11); w:Tick(1)
+    equal(w.env.XPGoldDB.session.xp, 150)
+end)
+
+test("disabled XP tracking does not backfill", function()
+    local w = Mock.New():Load():Start()
+    w.ns:SetSetting("enableXPTracking", false)
+    w.xp = 950; w:Fire("PLAYER_XP_UPDATE", "player")
+    w.ns:SetSetting("enableXPTracking", true)
+    w.xp = 975; w:Fire("PLAYER_XP_UPDATE", "player")
+    equal(w.env.XPGoldDB.session.xp, 25)
+end)
+
+test("skipped levels are explicitly marked incomplete", function()
+    local w = Mock.New():Load():Start()
+    w.level, w.xp, w.xpMax = 13, 50, 1600
+    w:Fire("PLAYER_XP_UPDATE", "player")
+    equal(w.env.XPGoldDB.session.xpIncomplete, true)
+    equal(w.env.XPGoldDB.session.xp, 150) -- known lower bound, no invented intermediate thresholds
+end)
+
+local function populated()
+    return {
+        schemaVersion = 2,
+        totals = { moneyCopper = 6000, moneySpentCopper = 200, xp = 9000, kills = 42 },
+        session = { startedAt = 9000, goldStartedAt = 9500, moneyCopper = 500, moneySpentCopper = 20, xp = 800, kills = 7 },
+        settings = { showXPFrame = false, enableGoldTracking = false, xpFrameWidth = 540 },
+        framePositions = { gold = { point = "CENTER", relativeTo = "UIParent", relativePoint = "CENTER", offsetX = 12, offsetY = 34 } },
+    }
+end
+
+test("reload preserves session, settings, positions and retired kills", function()
+    local w = Mock.New(populated()):Load():Start(true)
+    local data = w.env.XPGoldDB
+    equal(data.session.startedAt, 9000); equal(data.session.goldStartedAt, 9500)
+    equal(data.session.xp, 800); equal(data.session.moneyCopper, 500)
+    equal(data.settings.enableGoldTracking, false); equal(data.settings.showXPFrame, false)
+    equal(data.framePositions.gold.offsetX, 12); equal(data.totals.kills, 42)
+    equal(data.session.kills, 7)
+end)
+
+test("relog starts a new session without touching lifetime or settings", function()
+    local w = Mock.New(populated()):Load():Start(false)
+    local data = w.env.XPGoldDB
+    equal(data.session.startedAt, w.now); equal(data.session.goldStartedAt, w.now)
+    equal(data.session.xp, 0); equal(data.session.moneyCopper, 0)
+    equal(data.totals.moneyCopper, 6000); equal(data.totals.xp, 9000)
+    equal(data.settings.xpFrameWidth, 540)
+end)
+
+test("zone transitions never reset or rebase a running session", function()
+    local w = Mock.New():Load():Start()
+    w.money = 1250; w:Fire("PLAYER_MONEY")
+    local start = w.env.XPGoldDB.session.startedAt
+    w:Tick(10); w:Fire("PLAYER_ENTERING_WORLD", false, false)
+    equal(w.env.XPGoldDB.session.startedAt, start)
+    equal(w.env.XPGoldDB.session.moneyCopper, 250)
+end)
+
+test("missing lifecycle flags fail closed rather than guessing reload", function()
+    local w = Mock.New(populated()):Load()
+    w:Fire("ADDON_LOADED", "XPGoldTracker")
+    w:Fire("PLAYER_ENTERING_WORLD")
+    equal(w.ns.started, nil)
+    equal(w.env.XPGoldDB.session.moneyCopper, 500)
+end)
+
+test("farm reset settles pending money and only clears gold session", function()
+    local w = Mock.New():Load():Start()
+    w.xp = 950; w:Fire("PLAYER_XP_UPDATE", "player")
+    w:Tick(20)
+    local xpStart = w.env.XPGoldDB.session.startedAt
+    w.money = 1300 -- no event yet: reset must settle the old farm interval
+    w.ns:ResetGoldSession()
+    equal(w.env.XPGoldDB.totals.moneyCopper, 300)
+    equal(w.env.XPGoldDB.session.moneyCopper, 0)
+    equal(w.env.XPGoldDB.session.moneySpentCopper, 0)
+    equal(w.env.XPGoldDB.session.goldStartedAt, w.now)
+    equal(w.env.XPGoldDB.session.xp, 50)
+    equal(w.env.XPGoldDB.session.startedAt, xpStart)
+    w:Fire("PLAYER_MONEY")
+    equal(w.env.XPGoldDB.session.moneyCopper, 0)
+end)
+
+test("future schemas are untouched and never start tracking", function()
+    local saved = populated(); saved.schemaVersion = 99
+    local w = Mock.New(saved):Load():Start()
+    equal(w.env.XPGoldDB, saved); equal(saved.schemaVersion, 99)
+    equal(w.ns.Database.IsReady(), false); equal(w.ns.started, nil)
+    equal(saved.session.moneyCopper, 500)
+end)
+
+test("versionless and partially corrupt supported data are normalized", function()
+    local saved = { totals = { xp = 125 }, settings = { enableGoldTracking = "bad", xpFontSize = 100, xpFrameWidth = -3 }, session =
+    "bad" }
+    local w = Mock.New(saved):Load():Start(true)
+    equal(saved.schemaVersion, 3); equal(saved.totals.xp, 125)
+    equal(saved.settings.enableGoldTracking, true)
+    equal(saved.settings.xpFontSize, 20); equal(saved.settings.xpFrameWidth, 300)
+    equal(w.env.XPGoldDB.session.moneyCopper, 0)
+end)
+
+test("database getters do not reinitialize or read player APIs", function()
+    local w = Mock.New():Load():Start()
+    w.env.UnitLevel = function() error("getters must not query the player") end
+    for _ = 1, 100 do
+        equal(w.ns.Database.GetSetting("xpFrameWidth"), 600)
+        equal(w.ns.Database.GetData("session", "moneyCopper"), 0)
+    end
+end)
+
+test("unregister stops delivery and failed registration can be retried", function()
+    local options = { failEvent = "TEST_EVENT" }
+    local w = Mock.New(nil, options):Load():Start()
+    local count = 0
+    local function handler() count = count + 1 end
+    equal(w.ns.Events.Register("TEST_EVENT", handler), false)
+    options.failEvent = nil
+    equal(w.ns.Events.Register("TEST_EVENT", handler), true)
+    w:Fire("TEST_EVENT"); equal(count, 1)
+    w.ns.Events.Unregister("TEST_EVENT")
+    w:Fire("TEST_EVENT"); equal(count, 1)
+end)
+
+test("failed money event uses fallback without counting twice", function()
+    local w = Mock.New(nil, { failEvent = "PLAYER_MONEY" }):Load():Start()
+    w.money = 1200; w:Tick(1); w:Tick(1)
+    equal(w.env.XPGoldDB.session.moneyCopper, 200)
+end)
+
+test("played time is unavailable until a valid answer and then advances", function()
+    local w = Mock.New():Load():Start()
+    equal(w.requests, 1)
+    equal(w.ns.PlayedTime.Get(), nil)
+    w:Fire("TIME_PLAYED_MSG", 50000, 3000); w:Tick(5)
+    local total, level = w.ns.PlayedTime.Get()
+    equal(total, 50005); equal(level, 3005)
+end)
+
+test("callbacks are deduplicated and errors reach the WoW error handler", function()
+    local w = Mock.New():Load()
+    w.allowErrors = true
+    local count = 0
+    local function handler() count = count + 1 end
+    w.ns:RegisterCallback("TEST", handler); w.ns:RegisterCallback("TEST", handler)
+    w.ns:RegisterCallback("TEST", function() error("deliberate test") end)
+    w.ns:FireCallback("TEST")
+    equal(count, 1); equal(#w.errors, 1)
+end)
+
+test("locale keys stay synchronized and other locales use English fallback", function()
+    local w = Mock.New(nil, { locale = "frFR" }):Load()
+    for key in pairs(w.ns.Locales.enUS) do assert(w.ns.Locales.deDE[key], key) end
+    for key in pairs(w.ns.Locales.deDE) do assert(w.ns.Locales.enUS[key], key) end
+    equal(w.ns.L.TITLE, w.ns.Locales.enUS.TITLE)
+    equal(w.ns.Utils.FormatNumber(1234567), "1,234,567")
+    local de = Mock.New(nil, { locale = "deDE" }):Load()
+    equal(de.ns.Utils.FormatNumber(1234567), "1.234.567")
+end)
+
+test("gold baseline is committed before callbacks can reenter tracking", function()
+    local w = Mock.New():Load():Start()
+    w.ns:RegisterCallback("TRACKING_CHANGED", function() w.ns.Tracking.TrackMoney() end)
+    w.money = 1250; w:Fire("PLAYER_MONEY")
+    equal(w.env.XPGoldDB.session.moneyCopper, 250)
+end)
+
+test("late played-time replies cannot restore the previous level clock", function()
+    local w = Mock.New():Load():Start()
+    w:Fire("PLAYER_LEVEL_UP", 11) -- UnitLevel may still be 10 in this handler
+    w:Fire("TIME_PLAYED_MSG", 50000, 3000)
+    w.level = 11; w:Tick(5)
+    local total, level = w.ns.PlayedTime.Get()
+    equal(total, 50005); equal(level, 5)
+    equal(w.requests, 1) -- no ambiguous overlapping requests
+end)
+
+test("statistics frames are lazy and not created by PLAYER_LOGIN", function()
+    local w = Mock.New():Load()
+    equal(next(w.ns.UI.windows), nil)
+    w:Fire("ADDON_LOADED", "XPGoldTracker"); w:Fire("PLAYER_LOGIN")
+    equal(next(w.ns.UI.windows), nil)
+    w:Fire("PLAYER_ENTERING_WORLD", true, false)
+    assert(w.ns.UI.windows.gold); assert(w.ns.UI.windows.xp)
+end)
+
+test("disabled statistics windows remain uncreated until first shown", function()
+    local saved = populated(); saved.settings.showGoldFrame = false
+    local w = Mock.New(saved):Load():Start(true)
+    equal(next(w.ns.UI.windows), nil)
+    w.ns.Commands.Route("xp")
+    assert(w.ns.UI.windows.xp)
+    equal(w.ns.UI.windows.gold, nil)
+end)
+
+test("a single UI clock ticker stops when both frames are hidden", function()
+    local w = Mock.New():Load():Start()
+    local function activeTickers()
+        local count = 0
+        for _, timer in ipairs(w.timers) do
+            if not timer.cancelled and not timer.once then count = count + 1 end
+        end
+        return count
+    end
+    equal(activeTickers(), 1)
+    w.ns.Commands.Route("toggle"); equal(activeTickers(), 0)
+    w.ns.Commands.Route("toggle"); equal(activeTickers(), 1)
+    w.ns.Commands.Route("toggle"); equal(activeTickers(), 0)
+end)
+
+test("clock tick updates durations without rerendering static gold fields", function()
+    local w = Mock.New():Load():Start()
+    local label = w.ns.UI.windows.gold.sessionMoneyGained
+    local oldSetText, count = label.SetText, 0
+    label.SetText = function(self, text)
+        count = count + 1; oldSetText(self, text)
+    end
+    w:Tick(1)
+    equal(count, 0)
+end)
+
+test("settings register three pages with controls built only on show", function()
+    local w = Mock.New():Load():Start()
+    equal(#w.categories, 3)
+    for _, category in ipairs(w.categories) do equal(category.panel.controls, nil) end
+    w.ns.UI:OpenOptions()
+    equal(w.openedCategory, 1)
+    equal(#w.categories[1].panel.controls, 6)
+    for index = 2, 3 do
+        local page = w.categories[index].panel
+        page:Show()
+        equal(#page.controls, 4)
+    end
+end)
+
+test("combat blocks opening options and defers registration", function()
+    local w = Mock.New():Load()
+    w.combat = true; w:Start()
+    equal(#w.categories, 0)
+    w.ns.UI:OpenOptions()
+    equal(w.openedCategory, nil)
+    w.combat = false; w:Fire("PLAYER_REGEN_ENABLED")
+    equal(#w.categories, 3)
+    equal(w.openedCategory, nil) -- never unexpectedly open the UI when combat ends
+    w.ns.UI:OpenOptions(); equal(w.openedCategory, 1)
+end)
+
+test("sliders clamp values and do not write when merely synchronized", function()
+    local w = Mock.New():Load():Start()
+    local page = w.categories[2].panel
+    local count = 0
+    w.ns:RegisterCallback("SETTINGS_CHANGED", function() count = count + 1 end)
+    page:Show(); equal(count, 0)
+    local width = page.controls[1]
+    width:SetValue(480)
+    equal(w.env.XPGoldDB.settings.xpFrameWidth, 480)
+    equal(count, 1)
+    width.sync(); equal(count, 1)
+end)
+
+test("checkboxes synchronize after slash-command changes", function()
+    local w = Mock.New():Load():Start()
+    w.ns.UI:OpenOptions()
+    local showXP = w.categories[1].panel.controls[3]
+    equal(showXP:GetChecked(), true)
+    w.ns.Commands.Route("xp")
+    equal(showXP:GetChecked(), false)
+    equal(w.ns.UI.windows.xp:IsShown(), false)
+end)
+
+test("100 percent background transparency leaves text visible", function()
+    local w = Mock.New():Load():Start()
+    w.ns:SetSetting("goldFrameTransparency", 100)
+    equal(w.ns.UI.windows.gold.background.alpha, 0)
+    equal(w.ns.UI.windows.gold.sessionMoneyGained.alpha, nil)
+end)
+
+test("minimap position uses radius 104 and persists drag and visibility", function()
+    local w = Mock.New():Load():Start()
+    local button = w.ns.UI.MinimapButton
+    equal(button.parent, w.env.Minimap)
+    local _, _, _, x, y = button:GetPoint()
+    assert(math.abs(math.sqrt(x * x + y * y) - 104) < 0.0001)
+    button.scripts.OnDragStart(button)
+    button.scripts.OnUpdate(button)
+    button.scripts.OnDragStop(button)
+    equal(w.env.XPGoldDB.settings.minimapAngle, 0)
+    equal(button.scripts.OnUpdate, nil)
+    w.ns:SetSetting("hideMinimapButton", true)
+    equal(button:IsShown(), false)
+end)
+
+test("all legacy slash aliases share the central router", function()
+    local w = Mock.New():Load():Start()
+    local slash = w.env.SlashCmdList
+    slash.XPGOLDTRACKERXP(); equal(w.ns.UI.windows.xp:IsShown(), false)
+    slash.XPGOLDTRACKERGOLD(""); equal(w.ns.UI.windows.gold:IsShown(), false)
+    slash.XPGOLDTRACKEROPTIONS(); equal(w.openedCategory, 1)
+    w.money = 1300; slash.XPGOLDTRACKERGOLD("reset")
+    equal(w.env.XPGoldDB.session.moneyCopper, 0)
+    equal(w.env.XPGoldDB.totals.moneyCopper, 300)
+end)
+
+test("new and legacy slash aliases have distinct registered names", function()
+    local w = Mock.New():Load():Start()
+    equal(w.env.SLASH_XPGOLDTRACKER1, "/xgt")
+    equal(w.env.SLASH_XPGOLDTRACKER2, "/xgg")
+    equal(w.env.SLASH_XPGOLDTRACKEROPTIONS1, "/xgto")
+    equal(w.env.SLASH_XPGOLDTRACKEROPTIONS2, "/xggo")
+    equal(w.env.SLASH_XPGOLDTRACKERXP1, "/xgtxp")
+    equal(w.env.SLASH_XPGOLDTRACKERXP2, "/xggxp")
+    equal(w.env.SLASH_XPGOLDTRACKERGOLD1, "/xgtgold")
+    equal(w.env.SLASH_XPGOLDTRACKERGOLD2, "/xgggold")
+    w.env.SlashCmdList.XPGOLDTRACKER("toggle")
+    equal(w.ns.UI.windows.xp:IsShown(), false)
+    w.env.SlashCmdList.XPGOLDTRACKER("toggle")
+    equal(w.ns.UI.windows.xp:IsShown(), true)
+end)
+
+test("renamed addon preserves migrated legacy character data", function()
+    -- Simulates WoW loading the original XPGoldDB from the copied file.
+    local saved = populated()
+    local w = Mock.New(saved):Load()
+    w:Fire("ADDON_LOADED", "XPGoldGained")
+    equal(w.ns.Database.IsReady(), false)
+    w:Start(true)
+    equal(w.env.XPGoldDB, saved)
+    equal(saved.totals.moneyCopper, 6000)
+    equal(saved.session.xp, 800)
+    equal(saved.settings.showXPFrame, false)
+    equal(saved.framePositions.gold.offsetX, 12)
+    equal(w.ns.name, "XPGoldTracker")
+    equal(w.categories[1].name, "XPGoldTracker")
+end)
+
+test("runtime creates no named-frame or addon-namespace globals", function()
+    local w = Mock.New():Load():Start()
+    equal(w.env.XPGoldTracker, nil)
+    for _, frame in ipairs(w.frames) do
+        if frame ~= w.env.UIParent and frame ~= w.env.Minimap and frame ~= w.env.GameTooltip then
+            equal(frame.name, nil)
+        end
+    end
+end)
+
+test("XP progress stays current while session XP tracking is disabled", function()
+    local w = Mock.New():Load():Start()
+    w.ns:SetSetting("enableXPTracking", false)
+    w.xp = 950; w:Fire("PLAYER_XP_UPDATE", "player")
+    equal(w.env.XPGoldDB.session.xp, 0)
+    equal(w.ns.UI.windows.xp.bar:GetValue(), 0.95)
+end)
+
+test("unavailable XP clears stale progress without recording a false delta", function()
+    local w = Mock.New():Load():Start()
+    w.xp = nil; w:Fire("PLAYER_XP_UPDATE", "player")
+    equal(w.ns.UI.windows.xp.bar:GetValue(), 0)
+    equal(w.env.XPGoldDB.session.xp, 0)
+    w.xp = 950; w:Fire("PLAYER_XP_UPDATE", "player")
+    equal(w.ns.UI.windows.xp.bar:GetValue(), 0.95)
+    equal(w.env.XPGoldDB.session.xp, 0)
+end)
+
+test("an unavailable player level is never interpreted as a level-zero baseline", function()
+    local w = Mock.New():Load()
+    w.level = 0
+    w:Start()
+    equal(w.ns.API.GetUnitLevel(), nil)
+    w.level = 10; w:Fire("PLAYER_XP_UPDATE", "player")
+    equal(w.env.XPGoldDB.session.xp, 0)
+    equal(w.env.XPGoldDB.session.xpIncomplete, false)
+end)
+
+io.write(string.format("\n%d passed, %d failed (%s)\n", passed, failed, _VERSION))
+if failed > 0 then error("Regression tests failed") end

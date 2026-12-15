@@ -12,7 +12,7 @@
         "utf8": "disable"
     },
     "Lua.workspace.library": [
-        "~\\.vscode\\extensions\\ketho.wow-api-0.17.6\\Annotations"
+        "~\\.vscode\\extensions\\ketho.wow-api-0.22.3\\Annotations\\Core"
     ],
     "Lua.diagnostics.globals": [
         "SlashCmdList",
@@ -55,6 +55,15 @@
         "LootFrame",
         "SECOND_ONELETTER_ABBR",
         "SECONDS_ABBR",
-        "ITEM_SPELL_CHARGES"
-    ]
+        "ITEM_SPELL_CHARGES",
+        "Settings"
+    ],
+    "chat.tools.terminal.autoApprove": {
+        "Get-Command": true,
+        ".vscode/settings.json": true,
+        "/^\\$env:PYTHONPATH = \"\\$env:TEMP\\\\xpgold-lua-tools\"; python -c \"from lupa\\.lua51 import LuaRuntime; lua=LuaRuntime\\(\\); lua\\.eval\\('dofile'\\)\\('spec/run\\.lua'\\)\"; Select-String -Path 'C:\\\\Users\\\\rerlache\\\\\\.vscode\\\\extensions\\\\ketho\\.wow-api-0\\.22\\.3\\\\out\\\\\\*\\.js' -Pattern 'workspace\\.library\\|runtime\\.builtin\\|Annotations' \\| Select-Object -First 14 Path,LineNumber,Line$/": {
+            "approve": true,
+            "matchCommandLine": true
+        }
+    }
 }

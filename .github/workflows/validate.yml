@@ -1,0 +1,33 @@
+name: Validate and package
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lua 5.1 and Luacheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.1 lua-check
+      - name: Check manifest, architecture, and Lua syntax
+        run: lua5.1 spec/validate.lua
+      - name: Lint
+        run: luacheck Core UI Locales spec
+      - name: Run regression tests
+        run: lua5.1 spec/run.lua
+      - name: Build release archive
+        shell: pwsh
+        run: ./scripts/Package.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XPGoldTracker
+          path: dist/*.zip
+          if-no-files-found: error

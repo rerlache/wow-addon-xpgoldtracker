@@ -1,0 +1,264 @@
+-- Isolated WoW simulation. Intentionally implements only APIs used by this addon.
+-- Standalone Lua provides these; WoW's editor annotations intentionally omit them.
+---@diagnostic disable-next-line: undefined-global
+local io, loadfile = io, loadfile
+local Mock = {}
+Mock.Worlds = {}
+
+function Mock.New(saved, options)
+    options = options or {}
+    local world = {
+        now = 10000,
+        money = 1000,
+        xp = 900,
+        xpMax = 1000,
+        level = 10,
+        frames = {},
+        timers = {},
+        messages = {},
+        errors = {},
+        registrations = {},
+        combat = false,
+        locale = options.locale or "enUS",
+        requests = 0,
+    }
+    Mock.Worlds[#Mock.Worlds + 1] = world
+    -- Dynamic, isolated globals, not Blizzard's annotated _G table.
+    ---@type any
+    local env = setmetatable({}, { __index = _G })
+    env._G = env
+    env.XPGoldTracker = nil
+    env.XPGoldDB = saved
+    env.SlashCmdList = {}
+    env.time = function() return world.now end
+    env.GetTime = env.time
+    env.GetLocale = function() return world.locale end
+    env.GetMoney = function() return world.money end
+    env.UnitXP = function() return world.xp end
+    env.UnitXPMax = function() return world.xpMax end
+    env.UnitLevel = function() return world.level end
+    env.UnitName = function() return "Tester" end
+    env.GetMaxPlayerLevel = function() return 60 end
+    env.RequestTimePlayed = function() world.requests = world.requests + 1 end
+    env.InCombatLockdown = function() return world.combat end
+    env.GetCursorPosition = function() return 104, 0 end
+    env.issecretvalue = function(value) return value == world.secret end
+    env.print = function(...) world.messages[#world.messages + 1] = table.concat({ ... }, " ") end
+    env.DEFAULT_CHAT_FRAME = { AddMessage = function(_, text) world.messages[#world.messages + 1] = text end }
+    env.geterrorhandler = function()
+        return function(err) world.errors[#world.errors + 1] = err end
+    end
+
+    local methods = {}
+    function methods:SetScript(event, handler) self.scripts[event] = handler end
+
+    function methods:GetScript(event) return self.scripts[event] end
+
+    function methods:HookScript(event, handler)
+        local previous = self.scripts[event]
+        self.scripts[event] = function(...)
+            if previous then previous(...) end
+            handler(...)
+        end
+    end
+
+    function methods:RegisterEvent(event)
+        assert(self.scripts.OnEvent, "OnEvent must be set before RegisterEvent")
+        if options.failEvent == event then error("event unavailable") end
+        self.events[event] = true
+        world.registrations[event] = (world.registrations[event] or 0) + 1
+    end
+
+    function methods:UnregisterEvent(event) self.events[event] = nil end
+
+    function methods:SetPoint(...) self.point = { ... } end
+
+    function methods:GetPoint() return unpack(self.point or { "CENTER", env.UIParent, "CENTER", 0, 0 }) end
+
+    function methods:ClearAllPoints() self.point = nil end
+
+    function methods:SetSize(w, h) self.width, self.height = w, h end
+
+    function methods:SetWidth(w) self.width = w end
+
+    function methods:SetHeight(h) self.height = h end
+
+    function methods:GetWidth() return self.width or 600 end
+
+    function methods:GetHeight() return self.height or 400 end
+
+    function methods:GetLeft() return 0 end
+
+    function methods:GetCenter() return 0, 0 end
+
+    function methods:GetEffectiveScale() return 1 end
+
+    function methods:GetName() return self.name end
+
+    function methods:GetParent() return self.parent end
+
+    function methods:SetText(text) self.text = text end
+
+    function methods:GetText() return self.text end
+
+    function methods:SetChecked(value) self.checked = value end
+
+    function methods:GetChecked() return self.checked end
+
+    function methods:SetMinMaxValues(low, high) self.low, self.high = low, high end
+
+    function methods:SetValue(value)
+        local changed = self.value ~= value
+        self.value = value
+        if changed and self.scripts.OnValueChanged then self.scripts.OnValueChanged(self, value) end
+    end
+
+    function methods:GetValue() return self.value end
+
+    function methods:Show()
+        if self.shown then return end
+        self.shown = true
+        if self.scripts.OnShow then self.scripts.OnShow(self) end
+    end
+
+    function methods:Hide()
+        if not self.shown then return end
+        self.shown = false
+        if self.scripts.OnHide then self.scripts.OnHide(self) end
+    end
+
+    function methods:IsShown() return self.shown end
+
+    function methods:IsVisible() return self.shown and (not self.parent or self.parent:IsVisible()) end
+
+    function methods:SetShown(value) if value then self:Show() else self:Hide() end end
+
+    function methods:SetFont(path, size, flags) self.font = { path, size, flags } end
+
+    function methods:GetFont() return unpack(self.font or { "font.ttf", 12, "" }) end
+
+    function methods:GetRegions() return unpack(self.regions) end
+
+    function methods:SetAlpha(alpha) self.alpha = alpha end
+
+    local function noop() end
+    for _, name in ipairs({
+        "SetAllPoints", "SetColorTexture", "SetTexture", "SetTexCoord", "SetVertexColor",
+        "SetBackdrop", "SetBackdropColor", "SetBackdropBorderColor", "SetMovable",
+        "EnableMouse", "RegisterForDrag", "RegisterForClicks", "SetClampedToScreen",
+        "StartMoving", "StopMovingOrSizing", "SetFontObject", "SetAutoFocus", "SetNumeric",
+        "ClearFocus", "SetValueStep", "SetObeyStepOnDrag", "SetThumbTexture", "SetOrientation",
+        "SetJustifyH", "SetWordWrap", "SetTextColor", "SetOwner", "AddLine",
+        "SetNormalTexture", "SetHighlightTexture", "SetFrameStrata", "SetDrawLayer",
+        "SetStatusBarTexture", "SetStatusBarColor", "SetTitle", "SetPortraitToAsset",
+    }) do methods[name] = noop end
+    local function create(kind, name, parent)
+        local frame = setmetatable({
+            kind = kind,
+            name = name,
+            parent = parent,
+            shown = true,
+            scripts = {},
+            events = {},
+            regions = {},
+        }, { __index = methods })
+        world.frames[#world.frames + 1] = frame
+        if name then env[name] = frame end
+        return frame
+    end
+    function methods:CreateTexture(name)
+        local r = create("Texture", name, self); self.regions[#self.regions + 1] = r; return r
+    end
+
+    function methods:CreateFontString(name)
+        local r = create("FontString", name, self); self.regions[#self.regions + 1] = r; return r
+    end
+
+    env.CreateFrame = create
+    env.UIParent = create("Frame", "UIParent")
+    env.Minimap = create("Frame", "Minimap", env.UIParent)
+    env.GameTooltip = create("Frame", "GameTooltip", env.UIParent)
+    env.C_Timer = {}
+    function env.C_Timer.NewTicker(interval, callback)
+        local timer = { interval = interval, callback = callback, due = world.now + interval }
+        function timer:Cancel() self.cancelled = true end
+
+        world.timers[#world.timers + 1] = timer
+        return timer
+    end
+
+    function env.C_Timer.After(delay, callback)
+        local timer = env.C_Timer.NewTicker(delay, callback)
+        timer.once = true
+    end
+
+    local categories = {}
+    env.Settings = {}
+    function env.Settings.RegisterCanvasLayoutCategory(panel, name)
+        assert(not world.combat, "Settings registration in combat")
+        local category = { panel = panel, name = name, id = #categories + 1 }
+        function category:GetID() return self.id end
+
+        categories[#categories + 1] = category
+        return category
+    end
+
+    function env.Settings.RegisterCanvasLayoutSubcategory(_, panel, name)
+        return env.Settings.RegisterCanvasLayoutCategory(panel, name)
+    end
+
+    env.Settings.RegisterAddOnCategory = noop
+    function env.Settings.OpenToCategory(id)
+        assert(not world.combat, "Settings opened in combat")
+        world.openedCategory = id
+        categories[id].panel:Show()
+    end
+
+    world.categories = categories
+    world.env = env
+    world.ns = {}
+    function world:Load()
+        for line in io.lines("XPGoldTracker.toc") do
+            local path = line:match("^%s*([^#%s].-)%s*$")
+            if path then
+                path = path:gsub("\\", "/")
+                local chunk = assert(loadfile(path))
+                setfenv(chunk, env)("XPGoldTracker", self.ns)
+            end
+        end
+        return self
+    end
+
+    function world:Fire(event, ...)
+        for _, frame in ipairs(self.frames) do
+            if frame.events[event] then frame.scripts.OnEvent(frame, event, ...) end
+        end
+    end
+
+    function world:Start(reloading)
+        self:Fire("ADDON_LOADED", "XPGoldTracker")
+        self:Fire("PLAYER_LOGIN")
+        self:Fire("PLAYER_ENTERING_WORLD", not reloading, reloading or false)
+        return self
+    end
+
+    function world:Tick(seconds)
+        self.now = self.now + seconds
+        local count = #self.timers
+        for i = 1, count do
+            local timer = self.timers[i]
+            if not timer.cancelled and timer.due <= self.now then
+                if timer.once then timer.cancelled = true end
+                timer.due = self.now + timer.interval
+                timer.callback()
+            end
+        end
+        for _, frame in ipairs(self.frames) do
+            if frame:IsVisible() and frame.scripts.OnUpdate then frame.scripts.OnUpdate(frame, seconds) end
+        end
+    end
+
+    return world
+end
+
+return Mock

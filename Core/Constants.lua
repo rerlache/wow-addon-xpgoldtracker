@@ -1,0 +1,36 @@
+local addonName, ns = ...
+
+ns.Constants = {
+    SchemaVersion = 3,
+    Icon = "Interface\\Icons\\INV_Misc_Coin_01",
+    MinimapRadius = 104,
+    Settings = {
+        enableGoldTracking = { default = true },
+        enableXPTracking = { default = true },
+        showXPFrame = { default = true },
+        showGoldFrame = { default = true },
+        enableDebugLogging = { default = false },
+        hideMinimapButton = { default = false },
+        minimapAngle = { default = math.rad(220), min = -math.pi * 2, max = math.pi * 2 },
+        xpFrameWidth = { default = 600, min = 300, max = 600, step = 10 },
+        xpFrameHeight = { default = 120, min = 80, max = 300, step = 10 },
+        xpFontSize = { default = 12, min = 8, max = 20, step = 1 },
+        xpFrameTransparency = { default = 100, min = 0, max = 100, step = 1 },
+        goldFrameWidth = { default = 320, min = 300, max = 700, step = 10 },
+        goldFrameHeight = { default = 260, min = 220, max = 400, step = 10 },
+        goldFontSize = { default = 12, min = 8, max = 20, step = 1 },
+        goldFrameTransparency = { default = 100, min = 0, max = 100, step = 1 },
+    },
+    CounterKeys = { "kills", "moneyCopper", "moneySpentCopper", "xp", "xpThisLevel", "startingLevel" },
+    AnchorPoints = {
+        TOPLEFT = true,
+        TOP = true,
+        TOPRIGHT = true,
+        LEFT = true,
+        CENTER = true,
+        RIGHT = true,
+        BOTTOMLEFT = true,
+        BOTTOM = true,
+        BOTTOMRIGHT = true,
+    },
+}

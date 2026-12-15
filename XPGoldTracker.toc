@@ -1,0 +1,26 @@
+## Interface: 16001
+## Title: XPGoldTracker
+## Title-deDE: XPGoldTracker
+## Notes: Track experience, gold income, and expenses in separate session windows.
+## Notes-deDE: Erfasst Erfahrung, Goldeinnahmen und Ausgaben in getrennten Sitzungsfenstern.
+## Author: rerlache
+## Version: 0.8.0
+## SavedVariablesPerCharacter: XPGoldDB
+## X-Forever-Core: v1.18.4
+
+Locales\enUS.lua
+Locales\deDE.lua
+Core\Constants.lua
+Core\Utils.lua
+Core\Init.lua
+Core\Compatibility.lua
+Core\Database.lua
+Core\Tracking.lua
+Core\PlayedTime.lua
+Core\Events.lua
+Core\SlashCommands.lua
+UI\Widgets.lua
+UI\MinimapButton.lua
+UI\Settings.lua
+UI\GoldFrame.lua
+UI\XPFrame.lua

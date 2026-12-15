@@ -1,20 +1,91 @@
-# wow-addon-xpmoneygained
-This is my first World of Warcraft addon.
+# XPGoldTracker
+
+Lightweight experience and gold tracking for **World of Warcraft: Forever**, Interface **16001** (Patch 1.60.1). Forever uses a modern Retail/Midnight-based engine, not Classic Era. This addon does not claim support for other clients.
 
 ## Features
-- XP gained
-  - per session
-  - in total
-  - per hour
-  - per hour this level
-  - XP/h since lvl 1 (eventually)
-- Money gained
-  - per session
-  - in total
-  - per hour
-  - per hour this level
-  - G/h since lvl 1 (eventually)
 
+- Separate draggable XP and gold windows, created only when needed.
+- XP progress, session XP/hour, session duration, remaining XP, and estimated time to the next level.
+- Gold farm-session income and expenses, lifetime income and expenses, and farm-session duration.
+- Total played time and time at the current level when supplied by the client.
+- Blizzard **Options → AddOns** integration with General, XP, and Gold pages.
+- Draggable minimap button outside the rim: left-click toggles both windows; right-click opens options.
+- Per-character settings, counters, positions, and English/German localization.
 
-# Notes
-use `/dump select(4, GetBuildInfo())` inGame to get the client information
+Lifetime XP is retained in saved data. Gold/hour, historical logs, and additional lifetime XP views are not implemented. Kill tracking is deliberately removed from the UI pending a separate Forever API feasibility check; existing saved kill counters are retained.
+
+## Installation
+
+Extract the release archive into the Forever client's `Interface/AddOns` directory. The resulting addon folder must be named **XPGoldTracker**, containing [XPGoldTracker.toc](XPGoldTracker.toc) directly inside it. The GitHub repository name `wow-addon-xpgoldtracker` is not the installation folder name.
+
+### Upgrading from XPGoldGained
+
+WoW associates per-character SavedVariables **files** with the addon folder name. The Lua variable remains `XPGoldDB`, but renaming the addon does **not** make WoW automatically load the old addon's file.
+
+1. Exit WoW completely, then back up the existing `WTF` folder. Do not copy saved data while the client is running.
+2. For each character, find the old file at `<Forever client>/WTF/Account/<account>/<realm>/<character>/SavedVariables/XPGoldGained.lua`.
+3. If `XPGoldTracker.lua` does **not** already exist in that same directory, **copy** `XPGoldGained.lua` to `XPGoldTracker.lua`. Leave the old file intact as a backup. Do not edit the `XPGoldDB` variable inside it. If the new file already exists, do not overwrite or merge it automatically; back up both files and decide which data to keep first.
+4. Install the new `XPGoldTracker` folder and remove or disable the old `XPGoldGained` addon to avoid duplicate tracking and slash-command conflicts. Do not delete the old SavedVariables file.
+5. Start WoW and check each migrated character's lifetime totals, settings, and frame positions. A login starts a new session as described below.
+
+Fresh installations need no migration. Until the file is copied, the new addon starts with fresh character data; it cannot read the old addon's SavedVariables file by itself.
+
+Completely restart the client after updating the manifest or file layout. For Lua-only development changes, `/reload` is sufficient. Confirm the client interface with `/dump select(4, GetBuildInfo())`; do not replace Forever's `16001` with a Retail interface number.
+
+## Sessions and resets
+
+| Action | XP session | Gold farm session | Lifetime totals/settings/positions |
+|---|---|---|---|
+| `/reload` | Kept | Kept | Kept |
+| Relog / new login | New session | New session | Kept |
+| Zone change | Kept | Kept | Kept |
+| **New farm session** / `/xgt reset` | Kept | Reset income, expenses, and start time | Kept |
+
+Session duration uses wall-clock time, including loading/reload time. Turning tracking off excludes gains during the disabled interval; enabling it does not backfill them. Resetting the farm session first settles any outstanding gold sample into lifetime totals.
+
+## Commands
+
+| Command | Action |
+|---|---|
+| `/xgt` or `/xgt config` or `/xgto` | Open Blizzard options |
+| `/xgt toggle` | Hide both windows if either is enabled; otherwise show both |
+| `/xgt xp` or `/xgtxp` | Toggle XP window |
+| `/xgt gold` or `/xgtgold` | Toggle gold window |
+| `/xgt reset` or `/xgtgold reset` | Start a new **gold-only** farm session |
+| `/xgt debug` | Toggle diagnostic chat output |
+| `/xgt help` or `/xgt ?` | Show help |
+
+The previous `/xgg`, `/xggo`, `/xggxp`, and `/xgggold` commands remain available as aliases, including `/xgggold reset`.
+
+Background transparency is separate from text visibility: **100% means a fully transparent background**, not invisible text. Window height is increased when needed to prevent the selected font size from overlapping rows.
+
+## Compatibility and limitations
+
+- Actual money and XP events are the primary data source. If registration fails, only the affected tracking path uses a one-second fallback. Polling sees **net changes** and cannot distinguish income from expenses occurring within the same interval.
+- Missing, failing, non-finite, and secret API samples are not treated as zero. After a gap, tracking establishes a fresh baseline rather than inventing gains or losses. Changes during that gap cannot be recovered.
+- More than one level between valid XP samples cannot be reconstructed without the intermediate thresholds. Known XP is retained, the session is marked incomplete, and its ETA is disabled.
+- `PLAYER_ENTERING_WORLD` must supply `isInitialLogin` and `isReloadingUi`. If these flags are missing, tracking pauses with a message rather than guessing and discarding a session.
+- Opening Blizzard options is blocked during combat. Ordinary addon statistics windows remain usable. Deferred category registration retries after combat without unexpectedly opening the panel.
+- Future SavedVariables schema versions are left untouched and tracking is disabled. Supported old schemas migrate additively; counters and valid settings are preserved.
+- Played time remains unavailable until a valid `TIME_PLAYED_MSG`. A level-up resets the local level clock without issuing ambiguous overlapping played-time requests.
+
+## Development and verification
+
+Runtime files follow [XPGoldTracker.toc](XPGoldTracker.toc): locale tables, constants/utilities/bootstrap, remaining Core modules, then UI. Core owns data and game events; UI receives internal callbacks and uses public Core mutators. There are no bundled libraries.
+
+From the repository root, use `lua5.1 spec/validate.lua`, `lua5.1 spec/run.lua`, and `luacheck Core UI Locales spec` (or `lua` when it is Lua 5.1). The manifest check also compiles runtime files and checks namespace, load order, and Core/UI separation. The isolated tests exercise cold startup, migrations, API failures/secrets, event fallback, sessions, resets, level-ups, settings, minimap behavior, and lazy UI. They do **not** substitute for running inside Forever.
+
+VS Code recommendations are in [.vscode/extensions.json](.vscode/extensions.json). The WoW API extension automatically resolves its installed annotation path, including version changes; do not copy another machine's extension path. Its Lua environment deliberately omits standalone file APIs; the test harness isolates those APIs explicitly. Existing personal terminal settings are not required to run tests or CI.
+
+Build an installable archive with `pwsh -File scripts/Package.ps1`. It uses the manifest as an allowlist and produces an archive under `dist/` with the required top-level folder, excluding tests, CI files, and editor configuration. GitHub Actions validates, lints, tests, and uploads this archive; nothing is automatically published to an addon service.
+
+### Required Forever smoke test before release
+
+1. Back up existing character SavedVariables. Test both a fresh character database and a migrated one.
+2. Verify login/reload flags with EventTrace; `/xgt debug` logs world-entry arguments.
+3. Loot and spend gold, earn XP, level up, and toggle each tracker off/on. Check for duplicate or missing increments.
+4. Confirm `/reload` keeps both sessions, relog resets them, and zoning resets neither.
+5. Start a new farm session: only gold-session counters/start time reset; XP and lifetime totals stay intact.
+6. Exercise General/XP/Gold settings, long German labels, UI scale changes, frame dragging, minimap dragging, and hiding/showing windows. Check minimum/maximum sizes and fonts.
+7. Attempt options opening in combat and after combat. Check played time before and after a level-up.
+8. Use BugSack/BugGrabber or `/console scriptErrors 1`; enable `/console taintLog 1` for the test and verify no new addon errors or blocked actions.

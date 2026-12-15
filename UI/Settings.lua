@@ -1,143 +1,142 @@
-local Addon = XPGoldGained
-
-local settings = {
-    {
-        settingText = "Enable tracking of Kills",
-        settingsKey = "enableKillTracking",
-        settingTooltip = "While enabled, your kills will be tracked."
-    },
-    {
-        settingText = "Enable tracking of Gold",
-        settingsKey = "enableGoldTracking",
-        settingTooltip = "While enabled, your earned and spent money will be tracked."
-    },
-    {
-        settingText = "Enable tracking of XP",
-        settingsKey = "enableXPTracking",
-        settingTooltip = "While enabled, your earned experience will be tracked."
-    },
-    {
-        settingText = "Show XP Progress Frame",
-        settingsKey = "showXPFrame",
-        settingTooltip = "While enabled, the separate XP progress frame can be displayed."
-    },
-    {
-        settingText = "Show Gold Frame",
-        settingsKey = "showGoldFrame",
-        settingTooltip = "While enabled, the Gold statistics frame can be displayed."
-    },
-    {
-        settingText = "Enable debug logging",
-        settingsKey = "enableDebugLogging",
-        settingTooltip = "While enabled, XP and Gold Gained prints debug information to chat."
-    }
+local addonName, ns = ...
+local UI = ns.UI
+local category, pending = nil, false
+local pages = {}
+local checkboxes = {
+    { "enableGoldTracking", "TRACK_GOLD" }, { "enableXPTracking", "TRACK_XP" },
+    { "showXPFrame",        "SHOW_XP" }, { "showGoldFrame", "SHOW_GOLD" },
+    { "enableDebugLogging", "DEBUG" }, { "hideMinimapButton", "HIDE_MINIMAP" },
+}
+local sliders = {
+    { "FrameWidth", "WIDTH" }, { "FrameHeight", "HEIGHT" },
+    { "FontSize",   "FONT_SIZE" }, { "FrameTransparency", "TRANSPARENCY" },
 }
 
-local settingsFrame = nil
-local settingsCreated = false
-
-local function CreateFallbackSettingsFrame()
-    local fallback = Addon.UI.CreateClassicBox("XPGoldGainedSettingsFallback", 520, 220)
-    fallback:SetPoint("CENTER")
-    fallback:EnableMouse(true)
-    fallback:SetMovable(true)
-    fallback:RegisterForDrag("LeftButton")
-    fallback:SetScript("OnDragStart", fallback.StartMoving)
-    fallback:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        if Addon.UI.SaveFramePosition then
-            Addon.UI.SaveFramePosition("settings", self)
-        end
-    end)
-
-    fallback.title = fallback:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    fallback.title:SetPoint("TOP", 0, -18)
-    fallback.title:SetText("XP and Gold Gained Settings")
-
-    fallback.message = fallback:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    fallback.message:SetPoint("CENTER", 0, 10)
-    fallback.message:SetText("Custom settings controls unavailable.\nUse /xgg xp or /xgg gold.")
-
-    fallback.close = CreateFrame("Button", nil, fallback)
-    fallback.close:SetSize(24, 24)
-    fallback.close:SetPoint("TOPRIGHT", -6, -6)
-    fallback.close:SetText("X")
-    fallback.close:SetScript("OnClick", function()
-        fallback:Hide()
-    end)
-
-    if fallback.SetBackdropColor then
-        pcall(fallback.SetBackdropColor, fallback, 0.08, 0.08, 0.10, 0.96)
-    end
-
-    fallback:Hide()
-    return fallback
+local function checkbox(parent, key, labelKey, y)
+    local control = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+    control:SetSize(26, 26)
+    control:SetPoint("TOPLEFT", 20, y)
+    local label = UI.Label(control, ns.L[labelKey])
+    label:SetPoint("LEFT", control, "RIGHT", 4, 0)
+    label:SetWidth(480)
+    control:SetScript("OnClick", function(self) ns:SetSetting(key, not not self:GetChecked()) end)
+    control.sync = function() control:SetChecked(ns.Database.GetSetting(key)) end
+    return control
 end
 
-local function BuildSettingsFrame()
-    if settingsCreated then
-        return settingsFrame
+local function slider(parent, key, labelKey, y)
+    local rule = ns.Constants.Settings[key]
+    local control = CreateFrame("Slider", nil, parent)
+    control:SetOrientation("HORIZONTAL")
+    control:SetSize(300, 18)
+    control:SetPoint("TOPLEFT", 24, y - 24)
+    control:SetMinMaxValues(rule.min, rule.max)
+    control:SetValueStep(rule.step)
+    control:SetObeyStepOnDrag(true)
+    control:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
+    local track = control:CreateTexture(nil, "BACKGROUND")
+    track:SetPoint("LEFT"); track:SetPoint("RIGHT"); track:SetHeight(6)
+    track:SetColorTexture(0.25, 0.30, 0.38, 1)
+    local label = UI.Label(parent, ns.L[labelKey])
+    label:SetPoint("TOPLEFT", 24, y)
+    local value = UI.Label(control)
+    value:SetPoint("LEFT", control, "RIGHT", 14, 0)
+    local syncing = false
+    control.sync = function()
+        syncing = true
+        local current = ns.Database.GetSetting(key)
+        control:SetValue(current)
+        value:SetText(tostring(current))
+        syncing = false
     end
+    control:SetScript("OnValueChanged", function(_, newValue)
+        if syncing then return end
+        ns:SetSetting(key, newValue)
+        control.sync()
+    end)
+    return control
+end
 
-    settingsCreated = true
+local function syncPage(page)
+    if not page.controls then return end
+    for _, control in ipairs(page.controls) do control.sync() end
+end
+
+local function buildPage(page)
+    if page.controls then
+        syncPage(page); return
+    end
+    page.controls = {}
+    local title = UI.Label(page, ns.L.TITLE .. " — " .. ns.L[page.titleKey], 18)
+    title:SetPoint("TOPLEFT", 24, -16)
+    if page.kind == "general" then
+        for index, entry in ipairs(checkboxes) do
+            page.controls[#page.controls + 1] = checkbox(page, entry[1], entry[2], -55 - (index - 1) * 34)
+        end
+        local hint = UI.Label(page, ns.L.SESSION_HINT)
+        hint:SetPoint("TOPLEFT", 24, -285)
+        hint:SetWidth(500); hint:SetWordWrap(true)
+        local reset = UI.Button(page, ns.L.RESET_GOLD, 200, function() ns:ResetGoldSession() end)
+        reset:SetPoint("TOPLEFT", 24, -350)
+    else
+        for index, entry in ipairs(sliders) do
+            page.controls[#page.controls + 1] = slider(page, page.kind .. entry[1], entry[2], -65 - (index - 1) * 78)
+        end
+        local hint = UI.Label(page, ns.L.TRANSPARENCY_HINT)
+        hint:SetPoint("TOPLEFT", 24, -370)
+        hint:SetWidth(500); hint:SetWordWrap(true)
+    end
+    syncPage(page)
+end
+
+local function makePage(kind, titleKey)
+    local page = CreateFrame("Frame") -- Lightweight shell; controls are lazy.
+    page:Hide()
+    page.kind, page.titleKey = kind, titleKey
+    page:SetScript("OnShow", buildPage)
+    pages[#pages + 1] = page
+    return page
+end
+
+local function register()
+    if category then return end
+    if InCombatLockdown() then
+        pending = true; return
+    end
+    if not Settings or type(Settings.RegisterCanvasLayoutCategory) ~= "function"
+        or type(Settings.RegisterCanvasLayoutSubcategory) ~= "function" then
+        ns:WarnOnce("OPTIONS_UNAVAILABLE")
+        return
+    end
+    pending = false
     local ok, err = pcall(function()
-        local created
-        created, settingsFrame = pcall(CreateFrame, "Frame", "XPGoldGainedSettingsFrame", UIParent, "PortraitFrameTemplate")
-        if not created or not settingsFrame then
-            settingsFrame = CreateFrame("Frame", "XPGoldGainedSettingsFrame", UIParent)
-        end
-
-        settingsFrame:SetSize(400, 450)
-        settingsFrame:SetPoint("CENTER")
-        settingsFrame:Hide()
-
-        if settingsFrame.SetTitle then
-            pcall(settingsFrame.SetTitle, settingsFrame, "XP and Gold Gained")
-        end
-        if settingsFrame.SetPortraitToAsset then
-            pcall(settingsFrame.SetPortraitToAsset, settingsFrame, "Interface\\Icons\\INV_Misc_Gear_01")
-        end
-
-        settingsFrame:SetMovable(true)
-        settingsFrame:EnableMouse(true)
-        settingsFrame:RegisterForDrag("LeftButton")
-        settingsFrame:SetScript("OnDragStart", settingsFrame.StartMoving)
-        settingsFrame:SetScript("OnDragStop", settingsFrame.StopMovingOrSizing)
-
-        local function CreateSectionHeader(text, yOffset)
-            local header = settingsFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-            header:SetPoint("TOPLEFT", settingsFrame, "TOPLEFT", 15, yOffset)
-            header:SetText(text)
-        end
-
-        CreateSectionHeader("XP Frame", -220)
-        Addon.UI.CreateSlider(settingsFrame, "Width", "xpFrameWidth", 300, 600, 10, -260, Addon.UI.ApplyXPFrameSettings)
-        Addon.UI.CreateSlider(settingsFrame, "Height", "xpFrameHeight", 80, 300, 10, -310, Addon.UI.ApplyXPFrameSettings)
-        Addon.UI.CreateFontSizeDropdown(settingsFrame, "Font Size", "xpFontSize", -350, Addon.UI.ApplyXPFrameSettings)
-        Addon.UI.CreateSlider(settingsFrame, "XP Frame Transparency", "xpFrameTransparency", 0, 100, 1, -400, Addon.UI.ApplyXPFrameSettings)
-
-        CreateSectionHeader("Gold Frame", -480)
-        Addon.UI.CreateSlider(settingsFrame, "Width", "goldFrameWidth", 300, 700, 10, -520, Addon.UI.ApplyGoldFrameSettings)
-        Addon.UI.CreateSlider(settingsFrame, "Height", "goldFrameHeight", 160, 400, 10, -570, Addon.UI.ApplyGoldFrameSettings)
-        Addon.UI.CreateFontSizeDropdown(settingsFrame, "Font Size", "goldFontSize", -620, Addon.UI.ApplyGoldFrameSettings)
-        Addon.UI.CreateSlider(settingsFrame, "Gold Frame Transparency", "goldFrameTransparency", 0, 100, 1, -640, Addon.UI.ApplyGoldFrameSettings)
-
-        for index, setting in ipairs(settings) do
-            Addon.UI.CreateCheckbox(settingsFrame, index - 1, setting)
-        end
+        local general = makePage("general", "GENERAL")
+        category = Settings.RegisterCanvasLayoutCategory(general, ns.L.TITLE)
+        Settings.RegisterCanvasLayoutSubcategory(category, makePage("xp", "XP_FRAME"), ns.L.XP_FRAME)
+        Settings.RegisterCanvasLayoutSubcategory(category, makePage("gold", "GOLD_FRAME"), ns.L.GOLD_FRAME)
+        Settings.RegisterAddOnCategory(category)
     end)
-
     if not ok then
-        print("XPGoldGained: Settings controls unavailable: " .. tostring(err))
-        settingsFrame = CreateFallbackSettingsFrame()
+        category = nil
+        ns:WarnOnce("OPTIONS_ERROR", tostring(err))
     end
-
-    Addon.UI.SettingsFrame = settingsFrame
-    return settingsFrame
 end
 
-function Addon.UI.EnsureSettingsFrame()
-    return BuildSettingsFrame()
+function UI:OpenOptions()
+    if InCombatLockdown() then
+        ns:Message("COMBAT_OPTIONS"); return
+    end
+    register()
+    if category and type(Settings.OpenToCategory) == "function" then
+        Settings.OpenToCategory(category:GetID())
+    else
+        ns:WarnOnce("OPTIONS_UNAVAILABLE")
+    end
 end
 
--- No Settings UI is created until explicitly requested.
+ns:RegisterCallback("DATABASE_READY", register)
+ns:RegisterCallback("SAFE_UI_READY", function() if pending then register() end end)
+ns:RegisterCallback("OPEN_OPTIONS", function() UI:OpenOptions() end)
+ns:RegisterCallback("SETTINGS_CHANGED", function()
+    for _, page in ipairs(pages) do if page:IsShown() then syncPage(page) end end
+end)
