@@ -1,7 +1,7 @@
 local addonName, ns = ...
 
 ns.Constants = {
-    SchemaVersion = 4,
+    SchemaVersion = 5,
     MaxTrackedItemTypes = 500,
     Icon = "Interface\\Icons\\INV_Misc_Coin_01",
     MinimapRadius = 104,

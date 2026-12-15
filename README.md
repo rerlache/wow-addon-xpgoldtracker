@@ -7,7 +7,7 @@ Lightweight experience and gold tracking for **World of Warcraft: Forever**, Int
 - Separate draggable XP and gold windows, created only when needed.
 - XP progress, session duration, remaining XP, estimated time, and approximate mob kills to the next level.
 - Gold cash income and expenses, loot item counts, and vendor-sell-value estimates for unsold tracked loot, with session and lifetime totals.
-- KiwiFarm-style two-column GoldFrame; right-click it for a farm-session reset or Settings.
+- GoldFrame with separate farm and lifetime sections, colored loot-quality counts, and a right-click reset/settings menu.
 - Total played time and time at the current level when supplied by the client.
 - Blizzard **Options → AddOns** integration with General, XP, and Gold pages.
 - Draggable minimap button outside the rim: left-click toggles both windows; right-click toggles settings.
@@ -44,6 +44,8 @@ Completely restart the client after updating the manifest or file layout. For Lu
 
 Session duration uses wall-clock time, including loading/reload time. Turning tracking off excludes gains during the disabled interval; enabling it does not backfill them. Resetting the farm session first settles any outstanding gold sample into lifetime totals. Item values use the client-provided vendor sell price; vendor sales shift matched tracked item value into actual cash so the combined total does not count the same value twice.
 
+Loot-quality counts describe items looted during the current farm session, including items subsequently sold. They survive `/reload` and reset with the farm session. Quality information from earlier addon versions cannot be reconstructed, so previously counted items remain under **Unknown**. Newly looted items move from **Unknown** to their quality when the client supplies their item data; additional supported quality levels are grouped under **Other**.
+
 ## Commands
 
 | Command | Action |
@@ -71,6 +73,7 @@ Background transparency is separate from text visibility: **100% means a fully t
 - Played time remains unavailable until a valid `TIME_PLAYED_MSG`. A level-up resets the local level clock without issuing ambiguous overlapping played-time requests.
 - The approximate mob count uses the average XP of up to the last 10 recognized, named mob-kill messages; quest XP is excluded. It resets on level-up, reload, or when XP tracking is toggled. Unsupported or secret messages and kills awarding no XP are not counted. Client event and message formats must be verified in Forever; the estimate can be unavailable or incomplete.
 - Item loot is counted from the client's localized self-loot messages. Vendor prices are not market prices; sales are reconciled conservatively from item-count drops and actual money gains while a merchant is open. Items sold outside a merchant, stored/transferred, or used are not reconciled, and untracked pre-existing inventory is not assigned item value.
+- Pending quality lookups are limited to 500 item types per farm session; further items without cached quality remain **Unknown**. Quality breakdowns are farm-session statistics, not lifetime totals.
 
 ## Development and verification
 

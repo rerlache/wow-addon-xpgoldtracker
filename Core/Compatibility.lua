@@ -40,12 +40,18 @@ function API.GetItemCount(itemID)
     return ns.Utils.NonNegative(count)
 end
 
-function API.GetItemSellPrice(itemID)
+function API.GetItemDetails(itemID)
     local itemID = ns.Utils.NonNegative(itemID)
     if not itemID or itemID == 0 or type(C_Item) ~= "table" or type(C_Item.GetItemInfo) ~= "function" then return nil end
     local result = { pcall(C_Item.GetItemInfo, itemID) }
     if not result[1] then return nil end
-    return ns.Utils.NonNegative(result[12])
+    local quality = ns.Utils.NonNegative(result[4])
+    if quality and quality > 7 then quality = nil end
+    return ns.Utils.NonNegative(result[12]), quality
+end
+
+function API.GetItemSellPrice(itemID)
+    return API.GetItemDetails(itemID)
 end
 
 function API.RequestItemData(itemID)

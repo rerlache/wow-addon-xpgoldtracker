@@ -61,7 +61,7 @@ test("SavedVariables are untouched until the matching ADDON_LOADED", function()
     w:Fire("ADDON_LOADED", "OtherAddon")
     equal(w.env.XPGoldDB, nil)
     w:Fire("ADDON_LOADED", "XPGoldTracker")
-    equal(w.env.XPGoldDB.schemaVersion, 4)
+    equal(w.env.XPGoldDB.schemaVersion, 5)
 end)
 
 test("gold income and expenses are independent and samples idempotent", function()
@@ -82,7 +82,7 @@ test("localized loot counts and vendor value contribute to combined totals", fun
     equal(w.env.XPGoldDB.totals.itemLootCount, 3)
     equal(w.env.XPGoldDB.session.itemValueCopper, 111)
     equal(w.ns:GetSnapshot().sessionGoldTotal, 111)
-    equal(w.ns.UI.windows.gold.sessionItemsValue:GetText(), "3")
+    equal(w.ns.UI.windows.gold.qualityLabels[1]:GetText(), "|cffffffffCommon: 3|r")
     equal(w.ns.UI.windows.gold.sessionItemValueValue:GetText(), w.ns.Utils.Currency(111))
     equal(w.ns.UI.windows.gold.sessionTotalValue:GetText(), w.ns.Utils.Currency(111))
     equal(w.ns.UI.windows.gold.sessionCashLabel.point[1], "TOPLEFT")
@@ -99,6 +99,100 @@ test("uncached vendor price is loaded later for tracked remaining loot", functio
     w.items[itemID] = { name = "Cached later", link = link, sellPrice = 25 }
     w:Fire("ITEM_DATA_LOAD_RESULT", itemID, true)
     equal(w.env.XPGoldDB.session.itemValueCopper, 50)
+end)
+
+test("loot qualities are counted and colored independently of item values", function()
+    local w = Mock.New():Load():Start()
+    for quality = 0, 7 do
+        local id = 2000 + quality
+        local link = "|Hitem:" .. id .. ":0|h[Item]|h"
+        w.items[id] = { name = "Item", link = link, quality = quality, sellPrice = 2 }
+        w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF_MULTIPLE, link, quality + 1))
+        equal(w.ns:GetSnapshot().sessionItemQualities[quality], quality + 1)
+    end
+    local frame = w.ns.UI.windows.gold
+    equal(frame.qualityLabels[0]:GetText(), "|cff9d9d9dPoor: 1|r")
+    equal(frame.qualityLabels[2]:GetText(), "|cff1eff00Uncommon: 3|r")
+    equal(frame.qualityLabels[3]:GetText(), "|cff0070ddRare: 4|r")
+    equal(frame.qualityLabels[4]:GetText(), "|cffa335eeEpic: 5|r")
+    equal(frame.qualityLabels.other:GetText(), "|cffe6cc80Other: 15|r")
+    equal(frame.sessionItemsValue, nil); equal(frame.totalItemsValue, nil)
+    equal(frame.qualityLabels[0].point[1], "TOPLEFT")
+    equal(frame.qualityLabels[1].point[1], "TOPRIGHT")
+    w.ns:SetSetting("goldFontSize", 20)
+    equal(frame:GetHeight() >= 17 * 28 + 24, true)
+end)
+
+test("uncached item quality moves from unknown to the right category", function()
+    local w = Mock.New():Load():Start()
+    local id, link = 2101, "|Hitem:2101:0|h[Uncached]|h"
+    w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF_MULTIPLE, link, 3))
+    equal(w.ns:GetSnapshot().sessionItemQualities.unknown, 3)
+    w.items[id] = { name = "Uncached", link = link, quality = 3, sellPrice = 25 }
+    w:Fire("ITEM_DATA_LOAD_RESULT", id, true)
+    equal(w.ns:GetSnapshot().sessionItemQualities.unknown, 0)
+    equal(w.ns:GetSnapshot().sessionItemQualities[3], 3)
+    w:Fire("ITEM_DATA_LOAD_RESULT", id, true)
+    equal(w.ns:GetSnapshot().sessionItemQualities[3], 3)
+    equal(w.ns.UI.windows.gold.qualityLabels[3]:GetText(), "|cff0070ddRare: 3|r")
+end)
+
+test("pending qualities survive reload and are cleared by farm reset", function()
+    local w = Mock.New():Load():Start()
+    local id, link = 2102, "|Hitem:2102:0|h[Pending]|h"
+    w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF_MULTIPLE, link, 2))
+    local saved = w.env.XPGoldDB
+    local reloaded = Mock.New(saved):Load():Start(true)
+    equal(reloaded.itemRequests[1], id)
+    reloaded.items[id] = { name = "Pending", link = link, quality = 2, sellPrice = 10 }
+    reloaded:Fire("ITEM_DATA_LOAD_RESULT", id, true)
+    equal(reloaded.ns:GetSnapshot().sessionItemQualities[2], 2)
+    reloaded.ns:ResetGoldSession()
+    equal(reloaded.ns:GetSnapshot().sessionItemQualities[2], 0)
+    equal(reloaded.ns:GetSnapshot().sessionItemQualities.unknown, 0)
+    equal(saved.totals.itemLootCount, 2)
+end)
+
+test("quality counts track loot rather than remaining holdings after sales", function()
+    local w = Mock.New():Load():Start()
+    local id, link = 2103, "|Hitem:2103:0|h[Rare]|h"
+    w.items[id] = { name = "Rare", link = link, quality = 3, sellPrice = 50 }
+    w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF_MULTIPLE, link, 2))
+    w.itemCounts[id] = 2; w:Fire("BAG_UPDATE_DELAYED"); w:Fire("MERCHANT_SHOW")
+    w.itemCounts[id] = 1; w.money = 1050
+    w:Fire("PLAYER_MONEY"); w:Fire("BAG_UPDATE_DELAYED"); w:Tick(0)
+    equal(w.ns:GetSnapshot().sessionItemQualities[3], 2)
+    equal(w.ns:GetSnapshot().sessionItemValue, 50)
+end)
+
+test("quality can resolve after a sold item's holdings are gone", function()
+    local w = Mock.New():Load():Start()
+    local id, link = 2104, "|Hitem:2104:0|h[Later quality]|h"
+    w.secret = 99
+    w.items[id] = { name = "Later quality", link = link, quality = 99, sellPrice = 50 }
+    w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF, link))
+    equal(w.ns:GetSnapshot().sessionItemQualities.unknown, 1)
+    equal(w.itemRequests[1], id)
+    w.itemCounts[id] = 1; w:Fire("BAG_UPDATE_DELAYED"); w:Fire("MERCHANT_SHOW")
+    w.itemCounts[id] = 0; w.money = 1050
+    w:Fire("PLAYER_MONEY"); w:Fire("BAG_UPDATE_DELAYED"); w:Tick(0)
+    equal(w.ns:GetSnapshot().sessionItemValue, 0)
+    w.secret = nil; w.items[id].quality = 2
+    w:Fire("ITEM_DATA_LOAD_RESULT", id, true)
+    equal(w.ns:GetSnapshot().sessionItemQualities.unknown, 0)
+    equal(w.ns:GetSnapshot().sessionItemQualities[2], 1)
+end)
+
+test("quality data already cached on reload resolves before display", function()
+    local w = Mock.New():Load():Start()
+    local id, link = 2105, "|Hitem:2105:0|h[Cached]|h"
+    w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF, link))
+    local reloaded = Mock.New(w.env.XPGoldDB):Load()
+    reloaded.items[id] = { name = "Cached", link = link, quality = 4, sellPrice = 25 }
+    reloaded:Start(true)
+    equal(reloaded.ns:GetSnapshot().sessionItemQualities[4], 1)
+    equal(reloaded.ns:GetSnapshot().sessionItemQualities.unknown, 0)
+    equal(reloaded.ns.UI.windows.gold.qualityLabels[4]:GetText(), "|cffa335eeEpic: 1|r")
 end)
 
 test("vendor sale moves tracked item value to actual cash without double counting", function()
@@ -348,10 +442,21 @@ end
 test("schema v3 migration adds empty item totals without changing gold", function()
     local saved = populated(); saved.schemaVersion = 3
     local w = Mock.New(saved):Load():Start(true)
-    equal(saved.schemaVersion, 4)
+    equal(saved.schemaVersion, 5)
     equal(saved.session.moneyCopper, 500); equal(saved.totals.moneyCopper, 6000)
     equal(saved.session.itemLootCount, 0); equal(saved.totals.itemValueCopper, 0)
     equal(type(saved.session.itemHoldings), "table")
+end)
+
+test("schema v4 migration preserves historical loot as unknown", function()
+    local saved = populated(); saved.schemaVersion = 4
+    saved.session.itemLootCount, saved.totals.itemLootCount = 7, 40
+    local w = Mock.New(saved):Load():Start(true)
+    equal(saved.schemaVersion, 5)
+    equal(saved.session.itemQualityCounts.unknown, 7)
+    equal(saved.session.itemQualityCounts[2], 0)
+    equal(saved.totals.itemLootCount, 40)
+    equal(w.ns.UI.windows.gold.qualityLabels.unknown:GetText(), "|cffb0b0b0Unknown: 7|r")
 end)
 
 test("reload preserves session, settings, positions and retired kills", function()
@@ -423,7 +528,7 @@ test("versionless and partially corrupt supported data are normalized", function
         "bad"
     }
     local w = Mock.New(saved):Load():Start(true)
-    equal(saved.schemaVersion, 4); equal(saved.totals.xp, 125)
+    equal(saved.schemaVersion, 5); equal(saved.totals.xp, 125)
     equal(saved.settings.enableGoldTracking, true)
     equal(saved.settings.xpFontSize, 20); equal(saved.settings.xpFrameWidth, 300)
     equal(w.env.XPGoldDB.session.moneyCopper, 0)

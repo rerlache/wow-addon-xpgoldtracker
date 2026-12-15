@@ -47,6 +47,7 @@ local function enterWorld(initialLogin, reloadingUI)
         if initialLogin and not reloadingUI then ns.Database.ResetSession() end
         ns.Tracking.ResetBaselines()
         worldEntered, ns.started = true, true
+        ns.Tracking.RequestPendingItemData()
         ns.PlayedTime.Request()
         ns:FireCallback("WORLD_READY")
     end

@@ -260,10 +260,10 @@ function Tracking.TrackLootMessage(message)
     if not ns.started or not ns.Database.GetSetting("enableGoldTracking") then return end
     local itemID, quantity = parseLootMessage(message)
     if not itemID then return end
-    local price = ns.API.GetItemSellPrice(itemID)
-    if ns.Database.AddItemLoot(itemID, quantity, price) then
+    local price, quality = ns.API.GetItemDetails(itemID)
+    if ns.Database.AddItemLoot(itemID, quantity, price, quality) then
         if itemCounts[itemID] == nil then itemCounts[itemID] = ns.API.GetItemCount(itemID) end
-        if price == nil then ns.API.RequestItemData(itemID) end
+        if price == nil or quality == nil then ns.API.RequestItemData(itemID) end
         ns:FireCallback("TRACKING_CHANGED")
     end
 end
@@ -271,9 +271,18 @@ end
 function Tracking.ItemDataLoaded(itemID, success)
     itemID = ns.Utils.NonNegative(itemID)
     if not ns.started or not success or not itemID then return end
-    local price = ns.API.GetItemSellPrice(itemID)
-    if price ~= nil and ns.Database.SetItemPrice(itemID, price) then
-        ns:FireCallback("TRACKING_CHANGED")
+    local price, quality = ns.API.GetItemDetails(itemID)
+    local changed = price ~= nil and ns.Database.SetItemPrice(itemID, price)
+    if quality ~= nil and ns.Database.ResolveItemQuality(itemID, quality) then changed = true end
+    if changed then ns:FireCallback("TRACKING_CHANGED") end
+end
+
+function Tracking.RequestPendingItemData()
+    for _, itemID in ipairs(ns.Database.GetPendingQualityIDs()) do
+        local price, quality = ns.API.GetItemDetails(itemID)
+        if price ~= nil then ns.Database.SetItemPrice(itemID, price) end
+        if quality ~= nil then ns.Database.ResolveItemQuality(itemID, quality) end
+        if price == nil or quality == nil then ns.API.RequestItemData(itemID) end
     end
 end
 

@@ -37,7 +37,38 @@ local migrations = {
             if values.itemLootCount == nil then values.itemLootCount = 0 end
         end
     end,
+    [5] = function(data)
+        local session = section(data, "session")
+        if type(session.itemQualityCounts) ~= "table" then
+            session.itemQualityCounts = { unknown = U.NonNegative(session.itemLootCount, 0) }
+        end
+        if type(session.itemQualityPending) ~= "table" then session.itemQualityPending = {} end
+    end,
 }
+
+local function normalizeQualities(session)
+    local counts = type(session.itemQualityCounts) == "table" and session.itemQualityCounts or
+        { unknown = session.itemLootCount }
+    local normalized = { unknown = U.NonNegative(counts.unknown, 0) }
+    for quality = 0, 7 do normalized[quality] = U.NonNegative(counts[quality], 0) end
+    session.itemQualityCounts = normalized
+    local pending = type(session.itemQualityPending) == "table" and session.itemQualityPending or {}
+    local ids, cleaned, remaining = {}, {}, normalized.unknown
+    for rawID in pairs(pending) do
+        local id = U.NonNegative(rawID)
+        if id and id > 0 then ids[#ids + 1] = id end
+    end
+    table.sort(ids)
+    for index = 1, math.min(#ids, C.MaxTrackedItemTypes) do
+        local id = ids[index]
+        local count = U.NonNegative(pending[id] or pending[tostring(id)], 0)
+        count = math.min(count, remaining)
+        if count > 0 and not cleaned[id] then
+            cleaned[id], remaining = count, remaining - count
+        end
+    end
+    session.itemQualityPending = cleaned
+end
 
 local function normalizeHoldings(holdings)
     local ids, normalized, value = {}, {}, 0
@@ -55,8 +86,12 @@ local function normalizeHoldings(holdings)
             if count and count > 0 and price then
                 local itemValue = U.NonNegative(count * price)
                 if itemValue then
-                    normalized[id] = { count = count, unitPrice = price, priceKnown = item.priceKnown == true or
-                    price > 0 }
+                    normalized[id] = {
+                        count = count,
+                        unitPrice = price,
+                        priceKnown = item.priceKnown == true or
+                            price > 0
+                    }
                     value = math.min(9007199254740991, value + itemValue)
                 end
             end
@@ -130,6 +165,7 @@ function Database.Initialize()
         for _, key in ipairs(C.CounterKeys) do data[name][key] = U.NonNegative(data[name][key], 0) end
         setItemValue(data[name])
     end
+    normalizeQualities(data.session)
     data.session.startedAt = U.NonNegative(data.session.startedAt, time())
     data.session.goldStartedAt = U.NonNegative(data.session.goldStartedAt, data.session.startedAt)
     if data.session.startedAt == 0 or data.session.startedAt > time() then data.session.startedAt = time() end
@@ -175,19 +211,53 @@ function Database.AddData(name, key, amount)
     Database.SetData(name, key, (db[name][key] or 0) + amount)
 end
 
-function Database.AddItemLoot(itemID, quantity, unitPrice)
+function Database.AddItemLoot(itemID, quantity, unitPrice, quality)
     if not ready then return false end
     itemID, quantity = U.NonNegative(itemID), U.NonNegative(quantity)
     unitPrice = U.NonNegative(unitPrice)
     if not itemID or itemID == 0 or not quantity or quantity == 0 then return false end
+    quality = U.NonNegative(quality)
+    if quality and quality > 7 then quality = nil end
+    if quality then Database.ResolveItemQuality(itemID, quality) end
     local canTrack = canTrackItemType(db.totals, itemID) and canTrackItemType(db.session, itemID)
     for _, name in ipairs({ "session", "totals" }) do
         local values = db[name]
         values.itemLootCount = U.NonNegative(values.itemLootCount + quantity, values.itemLootCount)
         if canTrack then addHoldings(values, itemID, quantity, unitPrice) end
     end
+    local session, key = db.session, quality or "unknown"
+    session.itemQualityCounts[key] = U.NonNegative(session.itemQualityCounts[key] + quantity,
+        session.itemQualityCounts[key])
+    if not quality then
+        local pending = session.itemQualityPending
+        local size = 0
+        for _ in pairs(pending) do size = size + 1 end
+        if pending[itemID] or size < C.MaxTrackedItemTypes then
+            pending[itemID] = U.NonNegative((pending[itemID] or 0) + quantity, pending[itemID] or 0)
+        end
+    end
     if not canTrack then ns:WarnOnce("ITEM_TRACKING_LIMIT") end
     return true
+end
+
+function Database.ResolveItemQuality(itemID, quality)
+    if not ready then return false end
+    itemID, quality = U.NonNegative(itemID), U.NonNegative(quality)
+    if not itemID or not quality or quality > 7 then return false end
+    local session = db.session
+    local pending = session.itemQualityPending[itemID]
+    if not pending then return false end
+    local counts = session.itemQualityCounts
+    local amount = math.min(pending, counts.unknown, 9007199254740991 - counts[quality])
+    counts.unknown, counts[quality] = counts.unknown - amount, counts[quality] + amount
+    session.itemQualityPending[itemID] = nil
+    return amount > 0
+end
+
+function Database.GetPendingQualityIDs()
+    local ids = {}
+    if ready then for itemID in pairs(db.session.itemQualityPending) do ids[#ids + 1] = itemID end end
+    return ids
 end
 
 function Database.SetItemPrice(itemID, unitPrice)
@@ -256,6 +326,8 @@ function Database.ResetSession()
     session.startedAt, session.goldStartedAt = time(), time()
     session.moneyCopper, session.moneySpentCopper, session.xp, session.xpThisLevel = 0, 0, 0, 0
     session.itemLootCount, session.itemValueCopper, session.itemHoldings = 0, 0, {}
+    session.itemQualityCounts, session.itemQualityPending = {}, {}
+    normalizeQualities(session)
     session.startingLevel, session.xpIncomplete = ns.API.GetUnitLevel() or 0, false
 end
 
@@ -263,4 +335,6 @@ function Database.ResetGoldSession()
     if not ready then return end
     db.session.moneyCopper, db.session.moneySpentCopper, db.session.goldStartedAt = 0, 0, time()
     db.session.itemLootCount, db.session.itemValueCopper, db.session.itemHoldings = 0, 0, {}
+    db.session.itemQualityCounts, db.session.itemQualityPending = {}, {}
+    normalizeQualities(db.session)
 end
