@@ -11,9 +11,17 @@ globals = {
 }
 read_globals = {
     "CreateFrame", "UIParent", "Minimap", "GameTooltip", "DEFAULT_CHAT_FRAME",
-    "C_Timer", "Settings", "GetLocale", "GetMoney", "UnitXP", "UnitXPMax", "UnitLevel",
+    "C_Timer", "C_Item", "Settings", "SettingsPanel", "HideUIPanel", "MenuUtil",
+    "GetLocale", "GetMoney", "GetXPExhaustion", "UnitXP", "UnitXPMax", "UnitLevel",
     "UnitName", "GetMaxPlayerLevel", "RequestTimePlayed", "InCombatLockdown",
     "GetCursorPosition", "issecretvalue", "geterrorhandler", "time",
+    "COMBATLOG_XPGAIN_FIRSTPERSON", "COMBATLOG_XPGAIN_FIRSTPERSON_GROUP", "COMBATLOG_XPGAIN_FIRSTPERSON_RAID",
+    "COMBATLOG_XPGAIN_EXHAUSTION1", "COMBATLOG_XPGAIN_EXHAUSTION1_GROUP", "COMBATLOG_XPGAIN_EXHAUSTION1_RAID",
+    "COMBATLOG_XPGAIN_EXHAUSTION2", "COMBATLOG_XPGAIN_EXHAUSTION2_GROUP", "COMBATLOG_XPGAIN_EXHAUSTION2_RAID",
+    "COMBATLOG_XPGAIN_EXHAUSTION4", "COMBATLOG_XPGAIN_EXHAUSTION4_GROUP", "COMBATLOG_XPGAIN_EXHAUSTION4_RAID",
+    "COMBATLOG_XPGAIN_EXHAUSTION5", "COMBATLOG_XPGAIN_EXHAUSTION5_GROUP", "COMBATLOG_XPGAIN_EXHAUSTION5_RAID",
+    "LOOT_ITEM_SELF_MULTIPLE", "LOOT_ITEM_PUSHED_SELF_MULTIPLE", "LOOT_ITEM_SELF", "LOOT_ITEM_PUSHED_SELF",
+    "LOOT_ITEM_CREATED_SELF",
 }
 
 -- Standalone tests may use file APIs; addon runtime code must not.

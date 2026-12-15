@@ -40,7 +40,7 @@ function API.IsMaxLevel()
 end
 
 function API.GetItemCount(itemID)
-    local itemID = ns.Utils.NonNegative(itemID)
+    itemID = ns.Utils.NonNegative(itemID)
     if not itemID or itemID == 0 or type(C_Item) ~= "table" or type(C_Item.GetItemCount) ~= "function" then return nil end
     local ok, count = pcall(C_Item.GetItemCount, itemID)
     if not ok then return nil end
@@ -48,7 +48,7 @@ function API.GetItemCount(itemID)
 end
 
 function API.GetItemDetails(itemID)
-    local itemID = ns.Utils.NonNegative(itemID)
+    itemID = ns.Utils.NonNegative(itemID)
     if not itemID or itemID == 0 or type(C_Item) ~= "table" or type(C_Item.GetItemInfo) ~= "function" then return nil end
     local result = { pcall(C_Item.GetItemInfo, itemID) }
     if not result[1] then return nil end
@@ -62,7 +62,7 @@ function API.GetItemSellPrice(itemID)
 end
 
 function API.RequestItemData(itemID)
-    local itemID = ns.Utils.NonNegative(itemID)
+    itemID = ns.Utils.NonNegative(itemID)
     if not itemID or itemID == 0 or type(C_Item) ~= "table"
         or type(C_Item.RequestLoadItemDataByID) ~= "function" then
         return false

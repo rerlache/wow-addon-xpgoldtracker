@@ -450,7 +450,7 @@ end
 
 test("schema v3 migration adds empty item totals without changing gold", function()
     local saved = populated(); saved.schemaVersion = 3
-    local w = Mock.New(saved):Load():Start(true)
+    Mock.New(saved):Load():Start(true)
     equal(saved.schemaVersion, 5)
     equal(saved.session.moneyCopper, 500); equal(saved.totals.moneyCopper, 6000)
     equal(saved.session.itemLootCount, 0); equal(saved.totals.itemValueCopper, 0)
