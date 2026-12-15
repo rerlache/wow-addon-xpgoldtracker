@@ -56,6 +56,15 @@ function Mock.New(saved, options)
     env.LOOT_ITEM_SELF_MULTIPLE = "You receive loot: %sx%d."
     env.LOOT_ITEM_PUSHED_SELF = "You receive item: %s."
     env.LOOT_ITEM_PUSHED_SELF_MULTIPLE = "You receive item: %sx%d."
+    if world.locale == "deDE" then
+        env.COMBATLOG_XPGAIN_FIRSTPERSON = "%s stirbt, Ihr bekommt %d Erfahrung."
+        env.COMBATLOG_XPGAIN_FIRSTPERSON_GROUP = "%s stirbt, Ihr bekommt %d Erfahrung. (+%d Gruppenbonus)"
+        env.COMBATLOG_XPGAIN_EXHAUSTION1 = "%s stirbt, Ihr bekommt %d Erfahrung. (%s EP-Bonus durch %s)"
+    else
+        env.COMBATLOG_XPGAIN_FIRSTPERSON = "%s dies, you gain %d experience."
+        env.COMBATLOG_XPGAIN_FIRSTPERSON_GROUP = "%s dies, you gain %d experience. (+%d group bonus)"
+        env.COMBATLOG_XPGAIN_EXHAUSTION1 = "%s dies, you gain %d experience. (%s exp %s bonus)"
+    end
     env.InCombatLockdown = function() return world.combat end
     env.GetCursorPosition = function() return 104, 0 end
     env.issecretvalue = function(value) return value == world.secret end

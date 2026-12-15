@@ -3,7 +3,7 @@ local UI, U, L = ns.UI, ns.Utils, ns.L
 
 local function create()
     local frame = UI.Panel("xp")
-    for _, name in ipairs({ "levelText", "durationText", "remainingText", "etaText", "totalPlayed", "levelPlayed" }) do
+    for _, name in ipairs({ "levelText", "durationText", "remainingText", "etaText", "totalPlayed", "levelPlayed", "mobsText" }) do
         frame[name] = UI.Label(frame)
         frame.labels[#frame.labels + 1] = frame[name]
     end
@@ -27,7 +27,7 @@ end
 local function apply(frame)
     local size = ns.Database.GetSetting("xpFontSize")
     local row = size + 6
-    local width = UI.ApplyPanel(frame, "xp", row * 3 + 24)
+    local width = UI.ApplyPanel(frame, "xp", row * 4 + 24)
     local columnWidth = (width - 24) / 3
     frame.durationText:SetWidth(columnWidth)
     frame.levelText:SetWidth(columnWidth)
@@ -43,6 +43,8 @@ local function apply(frame)
     frame.totalPlayed:SetPoint("TOPLEFT", 12, -16 - row * 2)
     frame.levelPlayed:SetPoint("TOPLEFT", 12 + columnWidth, -16 - row * 2)
     frame.etaText:SetPoint("TOPLEFT", 12 + columnWidth * 2, -16 - row * 2)
+    frame.mobsText:ClearAllPoints()
+    frame.mobsText:SetPoint("TOPLEFT", 12, -16 - row * 3)
 end
 
 local function render(frame, data)
@@ -56,6 +58,17 @@ local function render(frame, data)
         frame.currentXPText:SetText(data.maxLevel and L.MAX_LEVEL or L.UNAVAILABLE)
         frame.remainingText:SetText("")
     end
+    local mobs = L.CALCULATING
+    if data.maxLevel then
+        mobs = L.MAX_LEVEL
+    elseif not data.level or not data.currentXP or not data.requiredXP or data.requiredXP <= 0
+        or not data.mobXPAvailable or not data.mobXPEnabled then
+        mobs = L.UNAVAILABLE
+    elseif data.mobXPCount > 0 and data.mobXPSum > 0 then
+        local remaining = math.max(0, data.requiredXP - data.currentXP)
+        mobs = L.MOBS_APPROX:format(U.FormatNumber(math.ceil(remaining * data.mobXPCount / data.mobXPSum)))
+    end
+    frame.mobsText:SetText(L.MOBS_TO_LEVEL:format(mobs))
 end
 
 local function clocks(frame, data)
