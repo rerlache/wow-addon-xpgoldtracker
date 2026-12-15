@@ -332,6 +332,15 @@ test("played-time clocks are displayed in the XP frame", function()
     local gold, xp = w.ns.UI.windows.gold, w.ns.UI.windows.xp
     equal(gold.totalPlayed, nil); equal(gold.levelPlayed, nil)
     assert(xp.totalPlayed and xp.levelPlayed)
+    local columnWidth = (xp:GetWidth() - 24) / 3
+    equal(xp.durationText.point[2], 12); equal(xp.durationText.point[3], -8)
+    equal(xp.levelText.point[2], 12 + columnWidth); equal(xp.levelText.point[3], -8)
+    equal(xp.remainingText.point[2], 12 + columnWidth * 2); equal(xp.remainingText.point[3], -8)
+    equal(xp.bar.point[3], -12 - (w.ns.Database.GetSetting("xpFontSize") + 6))
+    equal(xp.totalPlayed.point[2], 12); equal(xp.totalPlayed.point[3],
+    -16 - (w.ns.Database.GetSetting("xpFontSize") + 6) * 2)
+    equal(xp.levelPlayed.point[2], 12 + columnWidth)
+    equal(xp.etaText.point[2], 12 + columnWidth * 2)
     w:Fire("TIME_PLAYED_MSG", 50000, 3000)
     equal(xp.totalPlayed:GetText(), w.ns.L.TOTAL_PLAYED:format(w.ns.Utils.Duration(50000)))
     equal(xp.levelPlayed:GetText(), w.ns.L.LEVEL_PLAYED:format(w.ns.Utils.Duration(3000)))

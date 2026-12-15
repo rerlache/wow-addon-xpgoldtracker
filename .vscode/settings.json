@@ -64,6 +64,7 @@
         "/^\\$env:PYTHONPATH = \"\\$env:TEMP\\\\xpgold-lua-tools\"; python -c \"from lupa\\.lua51 import LuaRuntime; lua=LuaRuntime\\(\\); lua\\.eval\\('dofile'\\)\\('spec/run\\.lua'\\)\"; Select-String -Path 'C:\\\\Users\\\\rerlache\\\\\\.vscode\\\\extensions\\\\ketho\\.wow-api-0\\.22\\.3\\\\out\\\\\\*\\.js' -Pattern 'workspace\\.library\\|runtime\\.builtin\\|Annotations' \\| Select-Object -First 14 Path,LineNumber,Line$/": {
             "approve": true,
             "matchCommandLine": true
-        }
+        },
+        "luajit": true
     }
 }
