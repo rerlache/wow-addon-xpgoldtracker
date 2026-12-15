@@ -89,7 +89,7 @@ ns.Locales.deDE = {
     XP_INCOMPLETE = "EP-Gesamtwert unvollständig: Nicht alle Stufenwechsel konnten erfasst werden.",
     POLLING_LIMIT =
     "Regelmäßige Abfragen erfassen nur die Nettoänderung zwischen Messungen, nicht einzelne Einnahmen und Ausgaben dazwischen.",
-    CURRENCY = "%dg %ds %dk",
+    CURRENCY = "|cffffd700%dg|r |cffc7c7cf%ds|r |cffeda55f%dk|r",
     DURATION = "%02d:%02d:%02d",
     DAYS_DURATION = "%dT %02d:%02d:%02d",
     NUMBER_SEPARATOR = ".",

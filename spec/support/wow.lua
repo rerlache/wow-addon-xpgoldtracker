@@ -124,6 +124,8 @@ function Mock.New(saved, options)
 
     function methods:SetText(text) self.text = text end
 
+    function methods:SetJustifyH(justify) self.justify = justify end
+
     function methods:GetText() return self.text end
 
     function methods:SetChecked(value) self.checked = value end
@@ -173,7 +175,7 @@ function Mock.New(saved, options)
         "EnableMouse", "RegisterForDrag", "RegisterForClicks", "SetClampedToScreen",
         "StartMoving", "StopMovingOrSizing", "SetFontObject", "SetAutoFocus", "SetNumeric",
         "ClearFocus", "SetValueStep", "SetObeyStepOnDrag", "SetThumbTexture", "SetOrientation",
-        "SetJustifyH", "SetWordWrap", "SetTextColor", "SetOwner", "AddLine",
+        "SetWordWrap", "SetTextColor", "SetOwner", "AddLine",
         "SetNormalTexture", "SetHighlightTexture", "SetFrameStrata", "SetDrawLayer",
         "SetStatusBarTexture", "SetStatusBarColor", "SetTitle", "SetPortraitToAsset",
     }) do methods[name] = noop end

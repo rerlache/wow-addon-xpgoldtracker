@@ -89,6 +89,14 @@ test("localized loot counts and vendor value contribute to combined totals", fun
     equal(w.ns.UI.windows.gold.sessionCashValue.point[1], "TOPRIGHT")
 end)
 
+test("currency denominations use distinct gold, silver, and copper colors", function()
+    local w = Mock.New():Load():Start()
+    equal(w.ns.Utils.Currency(123456), "|cffffd70012g|r |cffc7c7cf34s|r |cffeda55f56c|r")
+    equal(w.ns.Utils.Currency(0), "|cffffd7000g|r |cffc7c7cf0s|r |cffeda55f0c|r")
+    local german = Mock.New(nil, { locale = "deDE" }):Load():Start()
+    equal(german.ns.Utils.Currency(123456), "|cffffd70012g|r |cffc7c7cf34s|r |cffeda55f56k|r")
+end)
+
 test("uncached vendor price is loaded later for tracked remaining loot", function()
     local w = Mock.New():Load():Start()
     local itemID, link = 1002, "|Hitem:1002:0|h[Cached later]|h"
@@ -635,6 +643,10 @@ test("played-time clocks are displayed in the XP frame", function()
     w:Fire("TIME_PLAYED_MSG", 50000, 3000)
     equal(xp.totalPlayed:GetText(), w.ns.L.TOTAL_PLAYED:format(w.ns.Utils.Duration(50000)))
     equal(xp.levelPlayed:GetText(), w.ns.L.LEVEL_PLAYED:format(w.ns.Utils.Duration(3000)))
+    equal(xp.mobsText.point[2], 12 + columnWidth)
+    equal(xp.mobsText.point[3], -16 - (w.ns.Database.GetSetting("xpFontSize") + 6) * 3)
+    equal(xp.mobsText.width, columnWidth)
+    equal(xp.mobsText.justify, "CENTER")
 end)
 
 test("disabled statistics windows remain uncreated until first shown", function()

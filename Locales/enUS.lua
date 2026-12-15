@@ -87,7 +87,7 @@ ns.Locales.enUS = {
     XP_INCOMPLETE = "XP total is incomplete: some level transitions could not be measured.",
     POLLING_LIMIT =
     "Polling can only measure net changes between samples, not separate income and expenses within an interval.",
-    CURRENCY = "%dg %ds %dc",
+    CURRENCY = "|cffffd700%dg|r |cffc7c7cf%ds|r |cffeda55f%dc|r",
     DURATION = "%02d:%02d:%02d",
     DAYS_DURATION = "%dd %02d:%02d:%02d",
     NUMBER_SEPARATOR = ",",

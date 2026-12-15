@@ -89,6 +89,7 @@
         "luajit": true,
         "ForEach-Object": true,
         "Test-Path": true,
-        "&": true
+        "&": true,
+        "py": true
     }
 }
