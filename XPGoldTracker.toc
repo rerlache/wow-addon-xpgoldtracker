@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: XPGoldTracker
 ## Title-deDE: XPGoldTracker
-## Notes: Track experience, gold income, and expenses in separate session windows.
-## Notes-deDE: Erfasst Erfahrung, Goldeinnahmen und Ausgaben in getrennten Sitzungsfenstern.
+## Notes: Track experience, gold income, expenses, and looted item value.
+## Notes-deDE: Erfasst Erfahrung, Goldeinnahmen, Ausgaben und Itemwerte.
 ## Author: rerlache
 ## Version: 0.8.0
 ## SavedVariablesPerCharacter: XPGoldDB

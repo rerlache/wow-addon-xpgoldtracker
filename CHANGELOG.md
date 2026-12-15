@@ -4,7 +4,9 @@
 
 - Rename the addon, installation folder, and release artifact from XPGoldGained to XPGoldTracker.
 - Add `/xgt` commands while preserving existing `/xgg` aliases.
-- Document the one-time per-character SavedVariables file copy required when upgrading; `XPGoldDB` and its data format are unchanged.
+- Document the one-time per-character SavedVariables file copy required when upgrading; preserve `XPGoldDB` and migrate existing data additively.
+- Add KiwiFarm-style two-column GoldFrame with a right-click reset/settings menu.
+- Track looted item counts and vendor values separately from cash, migrate SavedVariables to schema 4, and move matched vendor sales from item value to actual cash without double-counting.
 
 ## 0.8.0
 

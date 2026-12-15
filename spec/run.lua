@@ -40,6 +40,8 @@ test("event dispatcher really registers game events", function()
     local w = Mock.New():Load():Start()
     assert(w.registrations.PLAYER_MONEY, "PLAYER_MONEY is not registered")
     assert(w.registrations.PLAYER_ENTERING_WORLD, "world-entry event is not registered")
+    assert(w.registrations.CHAT_MSG_LOOT, "CHAT_MSG_LOOT is not registered")
+    assert(w.registrations.MERCHANT_SHOW, "MERCHANT_SHOW is not registered")
 end)
 
 test("disabled gold tracking never accumulates money", function()
@@ -49,6 +51,8 @@ test("disabled gold tracking never accumulates money", function()
     w:Fire("PLAYER_MONEY")
     w:Tick(1)
     equal(w.env.XPGoldDB.session.moneyCopper, 0)
+    w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF, "|Hitem:100:0|h[Test item]|h"))
+    equal(w.env.XPGoldDB.session.itemLootCount, 0)
 end)
 
 test("SavedVariables are untouched until the matching ADDON_LOADED", function()
@@ -57,7 +61,7 @@ test("SavedVariables are untouched until the matching ADDON_LOADED", function()
     w:Fire("ADDON_LOADED", "OtherAddon")
     equal(w.env.XPGoldDB, nil)
     w:Fire("ADDON_LOADED", "XPGoldTracker")
-    equal(w.env.XPGoldDB.schemaVersion, 3)
+    equal(w.env.XPGoldDB.schemaVersion, 4)
 end)
 
 test("gold income and expenses are independent and samples idempotent", function()
@@ -67,6 +71,83 @@ test("gold income and expenses are independent and samples idempotent", function
     equal(w.env.XPGoldDB.session.moneyCopper, 250)
     equal(w.env.XPGoldDB.session.moneySpentCopper, 150)
     equal(w.env.XPGoldDB.totals.moneyCopper, 250)
+end)
+
+test("localized loot counts and vendor value contribute to combined totals", function()
+    local w = Mock.New():Load():Start()
+    local itemID, link = 1001, "|Hitem:1001:0|h[Test ore]|h"
+    w.items[itemID] = { name = "Test ore", link = link, sellPrice = 37 }
+    w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF_MULTIPLE, link, 3))
+    equal(w.env.XPGoldDB.session.itemLootCount, 3)
+    equal(w.env.XPGoldDB.totals.itemLootCount, 3)
+    equal(w.env.XPGoldDB.session.itemValueCopper, 111)
+    equal(w.ns:GetSnapshot().sessionGoldTotal, 111)
+    equal(w.ns.UI.windows.gold.sessionItemsValue:GetText(), "3")
+    equal(w.ns.UI.windows.gold.sessionItemValueValue:GetText(), w.ns.Utils.Currency(111))
+    equal(w.ns.UI.windows.gold.sessionTotalValue:GetText(), w.ns.Utils.Currency(111))
+    equal(w.ns.UI.windows.gold.sessionCashLabel.point[1], "TOPLEFT")
+    equal(w.ns.UI.windows.gold.sessionCashValue.point[1], "TOPRIGHT")
+end)
+
+test("uncached vendor price is loaded later for tracked remaining loot", function()
+    local w = Mock.New():Load():Start()
+    local itemID, link = 1002, "|Hitem:1002:0|h[Cached later]|h"
+    w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF_MULTIPLE, link, 2))
+    equal(w.env.XPGoldDB.session.itemLootCount, 2)
+    equal(w.env.XPGoldDB.session.itemValueCopper, 0)
+    equal(w.itemRequests[1], itemID)
+    w.items[itemID] = { name = "Cached later", link = link, sellPrice = 25 }
+    w:Fire("ITEM_DATA_LOAD_RESULT", itemID, true)
+    equal(w.env.XPGoldDB.session.itemValueCopper, 50)
+end)
+
+test("vendor sale moves tracked item value to actual cash without double counting", function()
+    local w = Mock.New():Load():Start()
+    local itemID, link = 1003, "|Hitem:1003:0|h[Sale ore]|h"
+    w.items[itemID] = { name = "Sale ore", link = link, sellPrice = 50 }
+    w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF_MULTIPLE, link, 2))
+    w.itemCounts[itemID] = 2; w:Fire("BAG_UPDATE_DELAYED")
+    w:Fire("MERCHANT_SHOW")
+    w.itemCounts[itemID] = 1; w:Fire("BAG_UPDATE_DELAYED")
+    w:Tick(0) -- inventory update can arrive before PLAYER_MONEY
+    equal(w.env.XPGoldDB.session.itemValueCopper, 100)
+    w.money = 1050; w:Fire("PLAYER_MONEY"); w:Tick(0)
+    equal(w.env.XPGoldDB.session.moneyCopper, 50)
+    equal(w.env.XPGoldDB.session.itemValueCopper, 50)
+    equal(w.env.XPGoldDB.totals.itemValueCopper, 50)
+    equal(w.ns:GetSnapshot().sessionGoldTotal, 100)
+    equal(w.env.XPGoldDB.session.itemLootCount, 2)
+    w:Fire("MERCHANT_CLOSED"); w:Tick(0)
+end)
+
+test("vendor sales consume older item holdings before the current farm session", function()
+    local w = Mock.New():Load():Start()
+    local itemID, link = 1006, "|Hitem:1006:0|h[Same ore]|h"
+    w.items[itemID] = { name = "Same ore", link = link, sellPrice = 40 }
+    w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF, link))
+    w.ns:ResetGoldSession()
+    w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF, link))
+    equal(w.env.XPGoldDB.session.itemValueCopper, 40)
+    equal(w.env.XPGoldDB.totals.itemValueCopper, 80)
+    w.itemCounts[itemID] = 2; w:Fire("BAG_UPDATE_DELAYED")
+    w:Fire("MERCHANT_SHOW")
+    w.itemCounts[itemID] = 1; w.money = 1040
+    w:Fire("PLAYER_MONEY"); w:Fire("BAG_UPDATE_DELAYED"); w:Tick(0)
+    equal(w.env.XPGoldDB.session.itemValueCopper, 40)
+    equal(w.env.XPGoldDB.totals.itemValueCopper, 40)
+    w:Fire("MERCHANT_CLOSED"); w:Tick(0)
+end)
+
+test("gold session reset clears session items but preserves lifetime item value", function()
+    local w = Mock.New():Load():Start()
+    local itemID, link = 1004, "|Hitem:1004:0|h[Session ore]|h"
+    w.items[itemID] = { name = "Session ore", link = link, sellPrice = 99 }
+    w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF, link))
+    w.ns:ResetGoldSession()
+    equal(w.env.XPGoldDB.session.itemLootCount, 0)
+    equal(w.env.XPGoldDB.session.itemValueCopper, 0)
+    equal(w.env.XPGoldDB.totals.itemLootCount, 1)
+    equal(w.env.XPGoldDB.totals.itemValueCopper, 99)
 end)
 
 test("turning gold tracking back on does not backfill disabled gains", function()
@@ -168,6 +249,15 @@ local function populated()
     }
 end
 
+test("schema v3 migration adds empty item totals without changing gold", function()
+    local saved = populated(); saved.schemaVersion = 3
+    local w = Mock.New(saved):Load():Start(true)
+    equal(saved.schemaVersion, 4)
+    equal(saved.session.moneyCopper, 500); equal(saved.totals.moneyCopper, 6000)
+    equal(saved.session.itemLootCount, 0); equal(saved.totals.itemValueCopper, 0)
+    equal(type(saved.session.itemHoldings), "table")
+end)
+
 test("reload preserves session, settings, positions and retired kills", function()
     local w = Mock.New(populated()):Load():Start(true)
     local data = w.env.XPGoldDB
@@ -237,7 +327,7 @@ test("versionless and partially corrupt supported data are normalized", function
         "bad"
     }
     local w = Mock.New(saved):Load():Start(true)
-    equal(saved.schemaVersion, 3); equal(saved.totals.xp, 125)
+    equal(saved.schemaVersion, 4); equal(saved.totals.xp, 125)
     equal(saved.settings.enableGoldTracking, true)
     equal(saved.settings.xpFontSize, 20); equal(saved.settings.xpFrameWidth, 300)
     equal(w.env.XPGoldDB.session.moneyCopper, 0)
@@ -372,7 +462,7 @@ end)
 
 test("clock tick updates durations without rerendering static gold fields", function()
     local w = Mock.New():Load():Start()
-    local label = w.ns.UI.windows.gold.sessionMoneyGained
+    local label = w.ns.UI.windows.gold.sessionCashValue
     local oldSetText, count = label.SetText, 0
     label.SetText = function(self, text)
         count = count + 1; oldSetText(self, text)
@@ -434,7 +524,7 @@ test("100 percent background transparency leaves text visible", function()
     local w = Mock.New():Load():Start()
     w.ns:SetSetting("goldFrameTransparency", 100)
     equal(w.ns.UI.windows.gold.background.alpha, 0)
-    equal(w.ns.UI.windows.gold.sessionMoneyGained.alpha, nil)
+    equal(w.ns.UI.windows.gold.sessionCashValue.alpha, nil)
 end)
 
 test("minimap position uses radius 104 and persists drag and visibility", function()
@@ -465,6 +555,25 @@ test("minimap clicks toggle both frames and settings without frame close buttons
     equal(w.env.SettingsPanel:IsShown(), true)
     button.scripts.OnClick(button, "RightButton")
     equal(w.env.SettingsPanel:IsShown(), false)
+end)
+
+test("goldframe context menu resets the farm session and opens settings", function()
+    local w = Mock.New():Load():Start()
+    local gold = w.ns.UI.windows.gold
+    local itemID, link = 1005, "|Hitem:1005:0|h[Menu ore]|h"
+    w.items[itemID] = { name = "Menu ore", link = link, sellPrice = 80 }
+    w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF, link))
+    gold.scripts.OnMouseUp(gold, "RightButton")
+    equal(#w.contextMenu.buttons, 2)
+    equal(w.contextMenu.buttons[1].text, w.ns.L.RESET_GOLD)
+    equal(w.contextMenu.buttons[2].text, w.ns.L.OPEN_SETTINGS)
+    w.contextMenu.buttons[1].callback()
+    equal(w.env.XPGoldDB.session.itemValueCopper, 0)
+    equal(w.env.XPGoldDB.totals.itemValueCopper, 80)
+    equal(gold.resetButton, nil)
+    gold.scripts.OnMouseUp(gold, "RightButton")
+    w.contextMenu.buttons[2].callback()
+    equal(w.openedCategory, 1)
 end)
 
 test("all legacy slash aliases share the central router", function()
@@ -514,7 +623,8 @@ test("runtime creates no named-frame or addon-namespace globals", function()
     local w = Mock.New():Load():Start()
     equal(w.env.XPGoldTracker, nil)
     for _, frame in ipairs(w.frames) do
-        if frame ~= w.env.UIParent and frame ~= w.env.Minimap and frame ~= w.env.GameTooltip then
+        if frame ~= w.env.UIParent and frame ~= w.env.Minimap and frame ~= w.env.GameTooltip
+            and frame ~= w.env.SettingsPanel then
             equal(frame.name, nil)
         end
     end

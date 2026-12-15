@@ -29,7 +29,71 @@ local migrations = {
         if settings.hideMinimapButton == nil then settings.hideMinimapButton = false end
         if settings.minimapAngle == nil then settings.minimapAngle = C.Settings.minimapAngle.default end
     end,
+    [4] = function(data)
+        for _, name in ipairs({ "totals", "session" }) do
+            local values = section(data, name)
+            if type(values.itemHoldings) ~= "table" then values.itemHoldings = {} end
+            if values.itemValueCopper == nil then values.itemValueCopper = 0 end
+            if values.itemLootCount == nil then values.itemLootCount = 0 end
+        end
+    end,
 }
+
+local function normalizeHoldings(holdings)
+    local ids, normalized, value = {}, {}, 0
+    if type(holdings) ~= "table" then return normalized, value end
+    for rawID in pairs(holdings) do
+        local id = U.NonNegative(rawID)
+        if id and id > 0 then ids[#ids + 1] = id end
+    end
+    table.sort(ids)
+    for index = 1, math.min(#ids, C.MaxTrackedItemTypes) do
+        local id = ids[index]
+        local item = holdings[id] or holdings[tostring(id)]
+        if type(item) == "table" then
+            local count, price = U.NonNegative(item.count), U.NonNegative(item.unitPrice)
+            if count and count > 0 and price then
+                local itemValue = U.NonNegative(count * price)
+                if itemValue then
+                    normalized[id] = { count = count, unitPrice = price, priceKnown = item.priceKnown == true or
+                    price > 0 }
+                    value = math.min(9007199254740991, value + itemValue)
+                end
+            end
+        end
+    end
+    return normalized, value
+end
+
+local function setItemValue(values)
+    local holdings, value = normalizeHoldings(values.itemHoldings)
+    values.itemHoldings, values.itemValueCopper = holdings, value
+end
+
+local function addHoldings(values, itemID, quantity, unitPrice)
+    local priceKnown = unitPrice ~= nil
+    unitPrice = unitPrice or 0
+    local item = values.itemHoldings[itemID]
+    if not item then
+        local count = 0
+        for _ in pairs(values.itemHoldings) do count = count + 1 end
+        if count >= C.MaxTrackedItemTypes then return false end
+        item = { count = 0, unitPrice = unitPrice, priceKnown = priceKnown }
+        values.itemHoldings[itemID] = item
+    elseif priceKnown then
+        item.unitPrice, item.priceKnown = unitPrice, true
+    end
+    item.count = U.NonNegative(item.count + quantity, item.count)
+    setItemValue(values)
+    return true
+end
+
+local function canTrackItemType(values, itemID)
+    if values.itemHoldings[itemID] then return true end
+    local count = 0
+    for _ in pairs(values.itemHoldings) do count = count + 1 end
+    return count < C.MaxTrackedItemTypes
+end
 
 local function validPosition(position)
     if type(position) ~= "table" or not C.AnchorPoints[position.point] or not C.AnchorPoints[position.relativePoint] then return nil end
@@ -37,8 +101,14 @@ local function validPosition(position)
     if not x or not y or math.abs(x) > 10000 or math.abs(y) > 10000 then return nil end
     -- Only restore to UIParent: never anchor addon windows to arbitrary Blizzard frames.
     if position.relativeTo and position.relativeTo ~= "UIParent" then return nil end
-    return { point = position.point, relativeTo = "UIParent", relativePoint = position.relativePoint, offsetX = x, offsetY =
-    y }
+    return {
+        point = position.point,
+        relativeTo = "UIParent",
+        relativePoint = position.relativePoint,
+        offsetX = x,
+        offsetY =
+            y
+    }
 end
 
 function Database.Initialize()
@@ -58,6 +128,7 @@ function Database.Initialize()
     for _, name in ipairs({ "totals", "session", "settings", "framePositions" }) do section(data, name) end
     for _, name in ipairs({ "totals", "session" }) do
         for _, key in ipairs(C.CounterKeys) do data[name][key] = U.NonNegative(data[name][key], 0) end
+        setItemValue(data[name])
     end
     data.session.startedAt = U.NonNegative(data.session.startedAt, time())
     data.session.goldStartedAt = U.NonNegative(data.session.goldStartedAt, data.session.startedAt)
@@ -104,6 +175,72 @@ function Database.AddData(name, key, amount)
     Database.SetData(name, key, (db[name][key] or 0) + amount)
 end
 
+function Database.AddItemLoot(itemID, quantity, unitPrice)
+    if not ready then return false end
+    itemID, quantity = U.NonNegative(itemID), U.NonNegative(quantity)
+    unitPrice = U.NonNegative(unitPrice)
+    if not itemID or itemID == 0 or not quantity or quantity == 0 then return false end
+    local canTrack = canTrackItemType(db.totals, itemID) and canTrackItemType(db.session, itemID)
+    for _, name in ipairs({ "session", "totals" }) do
+        local values = db[name]
+        values.itemLootCount = U.NonNegative(values.itemLootCount + quantity, values.itemLootCount)
+        if canTrack then addHoldings(values, itemID, quantity, unitPrice) end
+    end
+    if not canTrack then ns:WarnOnce("ITEM_TRACKING_LIMIT") end
+    return true
+end
+
+function Database.SetItemPrice(itemID, unitPrice)
+    if not ready then return false end
+    itemID, unitPrice = U.NonNegative(itemID), U.NonNegative(unitPrice)
+    if not itemID or not unitPrice then return false end
+    local found = false
+    for _, name in ipairs({ "session", "totals" }) do
+        local item = db[name].itemHoldings[itemID]
+        if item then
+            item.unitPrice, item.priceKnown = unitPrice, true; setItemValue(db[name]); found = true
+        end
+    end
+    return found
+end
+
+function Database.GetTrackedItem(name, itemID)
+    if not ready or (name ~= "session" and name ~= "totals") then return 0, 0 end
+    local item = db[name].itemHoldings[itemID]
+    if not item then return 0, 0 end
+    return item.count, item.unitPrice, item.priceKnown == true or item.unitPrice > 0
+end
+
+function Database.GetTrackedItemIDs()
+    if not ready then return {} end
+    local ids = {}
+    for itemID in pairs(db.totals.itemHoldings) do ids[#ids + 1] = itemID end
+    table.sort(ids)
+    return ids
+end
+
+function Database.ConsumeSoldItems(itemID, quantity)
+    if not ready then return 0 end
+    itemID, quantity = U.NonNegative(itemID), U.NonNegative(quantity)
+    if not itemID or not quantity or quantity == 0 then return 0 end
+    local totalItem = db.totals.itemHoldings[itemID]
+    local consumed = math.min(quantity, totalItem and totalItem.count or 0)
+    if consumed == 0 then return 0 end
+    local sessionItem = db.session.itemHoldings[itemID]
+    local oldQuantity = math.max(0, totalItem.count - (sessionItem and sessionItem.count or 0))
+    local sessionConsumed = math.max(0, consumed - oldQuantity)
+    for _, name in ipairs({ "session", "totals" }) do
+        local values, item = db[name], db[name].itemHoldings[itemID]
+        local removed = name == "totals" and consumed or math.min(sessionConsumed, item and item.count or 0)
+        if item and removed > 0 then
+            item.count = item.count - removed
+            if item.count == 0 then values.itemHoldings[itemID] = nil end
+            setItemValue(values)
+        end
+    end
+    return consumed
+end
+
 function Database.GetFramePosition(name)
     return ready and U.Copy(db.framePositions[name]) or nil
 end
@@ -118,10 +255,12 @@ function Database.ResetSession()
     local session = db.session
     session.startedAt, session.goldStartedAt = time(), time()
     session.moneyCopper, session.moneySpentCopper, session.xp, session.xpThisLevel = 0, 0, 0, 0
+    session.itemLootCount, session.itemValueCopper, session.itemHoldings = 0, 0, {}
     session.startingLevel, session.xpIncomplete = ns.API.GetUnitLevel() or 0, false
 end
 
 function Database.ResetGoldSession()
     if not ready then return end
     db.session.moneyCopper, db.session.moneySpentCopper, db.session.goldStartedAt = 0, 0, time()
+    db.session.itemLootCount, db.session.itemValueCopper, db.session.itemHoldings = 0, 0, {}
 end

@@ -78,6 +78,11 @@ local function addonLoaded(loadedName)
     fallbackMoney = not Events.Register("PLAYER_MONEY", ns.Tracking.TrackMoney)
     fallbackXP = not Events.Register("PLAYER_XP_UPDATE", xpUpdate)
     if not Events.Register("PLAYER_LEVEL_UP", levelUp) then fallbackXP = true end
+    Events.Register("CHAT_MSG_LOOT", ns.Tracking.TrackLootMessage)
+    Events.Register("ITEM_DATA_LOAD_RESULT", ns.Tracking.ItemDataLoaded)
+    Events.Register("BAG_UPDATE_DELAYED", ns.Tracking.TrackItemCounts)
+    Events.Register("MERCHANT_SHOW", ns.Tracking.MerchantOpened)
+    Events.Register("MERCHANT_CLOSED", ns.Tracking.MerchantClosed)
     if fallbackMoney or fallbackXP then
         ns:WarnOnce("POLLING_LIMIT")
         C_Timer.NewTicker(1, pollFallback)

@@ -6,7 +6,8 @@ Lightweight experience and gold tracking for **World of Warcraft: Forever**, Int
 
 - Separate draggable XP and gold windows, created only when needed.
 - XP progress, session XP/hour, session duration, remaining XP, and estimated time to the next level.
-- Gold farm-session income and expenses, lifetime income and expenses, and farm-session duration.
+- Gold cash income and expenses, loot item counts, and vendor-sell-value estimates for unsold tracked loot, with session and lifetime totals.
+- KiwiFarm-style two-column GoldFrame; right-click it for a farm-session reset or Settings.
 - Total played time and time at the current level when supplied by the client.
 - Blizzard **Options → AddOns** integration with General, XP, and Gold pages.
 - Draggable minimap button outside the rim: left-click toggles both windows; right-click toggles settings.
@@ -39,9 +40,9 @@ Completely restart the client after updating the manifest or file layout. For Lu
 | `/reload` | Kept | Kept | Kept |
 | Relog / new login | New session | New session | Kept |
 | Zone change | Kept | Kept | Kept |
-| **New farm session** / `/xgt reset` | Kept | Reset income, expenses, and start time | Kept |
+| **New farm session** / `/xgt reset` | Kept | Reset cash, item loot count/value, expenses, and start time | Kept |
 
-Session duration uses wall-clock time, including loading/reload time. Turning tracking off excludes gains during the disabled interval; enabling it does not backfill them. Resetting the farm session first settles any outstanding gold sample into lifetime totals.
+Session duration uses wall-clock time, including loading/reload time. Turning tracking off excludes gains during the disabled interval; enabling it does not backfill them. Resetting the farm session first settles any outstanding gold sample into lifetime totals. Item values use the client-provided vendor sell price; vendor sales shift matched tracked item value into actual cash so the combined total does not count the same value twice.
 
 ## Commands
 
@@ -51,7 +52,7 @@ Session duration uses wall-clock time, including loading/reload time. Turning tr
 | `/xgt toggle` | Hide both windows if either is enabled; otherwise show both |
 | `/xgt xp` or `/xgtxp` | Toggle XP window |
 | `/xgt gold` or `/xgtgold` | Toggle gold window |
-| `/xgt reset` or `/xgtgold reset` | Start a new **gold-only** farm session |
+| `/xgt reset` or `/xgtgold reset` | Start a new gold-and-item farm session; XP and lifetime totals are kept |
 | `/xgt debug` | Toggle diagnostic chat output |
 | `/xgt help` or `/xgt ?` | Show help |
 
@@ -68,6 +69,7 @@ Background transparency is separate from text visibility: **100% means a fully t
 - Opening Blizzard options is blocked during combat. Ordinary addon statistics windows remain usable. Deferred category registration retries after combat without unexpectedly opening the panel.
 - Future SavedVariables schema versions are left untouched and tracking is disabled. Supported old schemas migrate additively; counters and valid settings are preserved.
 - Played time remains unavailable until a valid `TIME_PLAYED_MSG`. A level-up resets the local level clock without issuing ambiguous overlapping played-time requests.
+- Item loot is counted from the client's localized self-loot messages. Vendor prices are not market prices; sales are reconciled conservatively from item-count drops and actual money gains while a merchant is open. Items sold outside a merchant, stored/transferred, or used are not reconciled, and untracked pre-existing inventory is not assigned item value.
 
 ## Development and verification
 
@@ -83,9 +85,9 @@ Build an installable archive with `pwsh -File scripts/Package.ps1`. It uses the 
 
 1. Back up existing character SavedVariables. Test both a fresh character database and a migrated one.
 2. Verify login/reload flags with EventTrace; `/xgt debug` logs world-entry arguments.
-3. Loot and spend gold, earn XP, level up, and toggle each tracker off/on. Check for duplicate or missing increments.
+3. Loot single and stacked items, verify delayed vendor prices, sell tracked items to a merchant, and check that actual cash plus remaining item value does not double-count; also spend gold, earn XP, level up, and toggle tracking off/on.
 4. Confirm `/reload` keeps both sessions, relog resets them, and zoning resets neither.
-5. Start a new farm session: only gold-session counters/start time reset; XP and lifetime totals stay intact.
+5. Start a new farm session: gold and item-session stats reset; XP and lifetime totals stay intact.
 6. Exercise General/XP/Gold settings, long German labels, UI scale changes, frame dragging, minimap dragging, and hiding/showing windows. Check minimum/maximum sizes and fonts.
 7. Attempt options opening in combat and after combat. Check played time before and after a level-up.
 8. Use BugSack/BugGrabber or `/console scriptErrors 1`; enable `/console taintLog 1` for the test and verify no new addon errors or blocked actions.

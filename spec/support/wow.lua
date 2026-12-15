@@ -21,6 +21,9 @@ function Mock.New(saved, options)
         combat = false,
         locale = options.locale or "enUS",
         requests = 0,
+        itemCounts = {},
+        items = {},
+        itemRequests = {},
     }
     Mock.Worlds[#Mock.Worlds + 1] = world
     -- Dynamic, isolated globals, not Blizzard's annotated _G table.
@@ -40,6 +43,19 @@ function Mock.New(saved, options)
     env.UnitName = function() return "Tester" end
     env.GetMaxPlayerLevel = function() return 60 end
     env.RequestTimePlayed = function() world.requests = world.requests + 1 end
+    env.C_Item = {
+        GetItemCount = function(itemID) return world.itemCounts[itemID] or 0 end,
+        GetItemInfo = function(itemID)
+            local item = world.items[itemID]
+            if not item then return nil end
+            return item.name, item.link, item.quality or 1, 1, 1, "Trade Goods", "", 20, "", "", item.sellPrice
+        end,
+        RequestLoadItemDataByID = function(itemID) world.itemRequests[#world.itemRequests + 1] = itemID end,
+    }
+    env.LOOT_ITEM_SELF = "You receive loot: %s."
+    env.LOOT_ITEM_SELF_MULTIPLE = "You receive loot: %sx%d."
+    env.LOOT_ITEM_PUSHED_SELF = "You receive item: %s."
+    env.LOOT_ITEM_PUSHED_SELF_MULTIPLE = "You receive item: %sx%d."
     env.InCombatLockdown = function() return world.combat end
     env.GetCursorPosition = function() return 104, 0 end
     env.issecretvalue = function(value) return value == world.secret end
@@ -181,6 +197,17 @@ function Mock.New(saved, options)
     env.SettingsPanel = create("Frame", "SettingsPanel", env.UIParent)
     env.SettingsPanel:Hide()
     env.HideUIPanel = function(panel) panel:Hide() end
+    env.MenuUtil = {}
+    function env.MenuUtil.CreateContextMenu(owner, generator)
+        local menu = { buttons = {}, owner = owner }
+        function menu:CreateButton(text, callback)
+            self.buttons[#self.buttons + 1] = { text = text, callback = callback }
+        end
+
+        generator(owner, menu)
+        world.contextMenu = menu
+    end
+
     env.C_Timer = {}
     function env.C_Timer.NewTicker(interval, callback)
         local timer = { interval = interval, callback = callback, due = world.now + interval }

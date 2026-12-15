@@ -63,6 +63,10 @@ function ns:SetSetting(key, value)
 end
 
 local snapshot = {}
+local function combinedValue(cash, items)
+    return ns.Utils.NonNegative(cash + items, 9007199254740991)
+end
+
 function ns:GetSnapshot()
     if not self.Database.IsReady() then return nil end
     local db = self.Database
@@ -71,6 +75,12 @@ function ns:GetSnapshot()
     snapshot.sessionSpent = db.GetData("session", "moneySpentCopper")
     snapshot.totalGold = db.GetData("totals", "moneyCopper")
     snapshot.totalSpent = db.GetData("totals", "moneySpentCopper")
+    snapshot.sessionItemsLooted = db.GetData("session", "itemLootCount")
+    snapshot.totalItemsLooted = db.GetData("totals", "itemLootCount")
+    snapshot.sessionItemValue = db.GetData("session", "itemValueCopper")
+    snapshot.totalItemValue = db.GetData("totals", "itemValueCopper")
+    snapshot.sessionGoldTotal = combinedValue(snapshot.sessionGold, snapshot.sessionItemValue)
+    snapshot.totalGoldTotal = combinedValue(snapshot.totalGold, snapshot.totalItemValue)
     snapshot.sessionXP = db.GetData("session", "xp")
     snapshot.xpIncomplete = db.GetData("session", "xpIncomplete")
     snapshot.elapsed = math.max(0, now - db.GetData("session", "startedAt"))

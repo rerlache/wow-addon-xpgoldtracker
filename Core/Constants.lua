@@ -1,7 +1,8 @@
 local addonName, ns = ...
 
 ns.Constants = {
-    SchemaVersion = 3,
+    SchemaVersion = 4,
+    MaxTrackedItemTypes = 500,
     Icon = "Interface\\Icons\\INV_Misc_Coin_01",
     MinimapRadius = 104,
     Settings = {
@@ -21,7 +22,7 @@ ns.Constants = {
         goldFontSize = { default = 12, min = 8, max = 20, step = 1 },
         goldFrameTransparency = { default = 100, min = 0, max = 100, step = 1 },
     },
-    CounterKeys = { "kills", "moneyCopper", "moneySpentCopper", "xp", "xpThisLevel", "startingLevel" },
+    CounterKeys = { "kills", "moneyCopper", "moneySpentCopper", "xp", "xpThisLevel", "startingLevel", "itemLootCount" },
     AnchorPoints = {
         TOPLEFT = true,
         TOP = true,

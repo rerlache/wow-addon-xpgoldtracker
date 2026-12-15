@@ -57,7 +57,12 @@
         "SECONDS_ABBR",
         "ITEM_SPELL_CHARGES",
         "Settings",
-        "SettingsPanel"
+        "SettingsPanel",
+        "LOOT_ITEM_SELF_MULTIPLE",
+        "LOOT_ITEM_PUSHED_SELF_MULTIPLE",
+        "LOOT_ITEM_SELF",
+        "LOOT_ITEM_PUSHED_SELF",
+        "LOOT_ITEM_CREATED_SELF"
     ],
     "chat.tools.terminal.autoApprove": {
         "Get-Command": true,
@@ -66,6 +71,9 @@
             "approve": true,
             "matchCommandLine": true
         },
-        "luajit": true
+        "luajit": true,
+        "ForEach-Object": true,
+        "Test-Path": true,
+        "&": true
     }
 }
