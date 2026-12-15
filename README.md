@@ -9,7 +9,7 @@ Lightweight experience and gold tracking for **World of Warcraft: Forever**, Int
 - Gold farm-session income and expenses, lifetime income and expenses, and farm-session duration.
 - Total played time and time at the current level when supplied by the client.
 - Blizzard **Options → AddOns** integration with General, XP, and Gold pages.
-- Draggable minimap button outside the rim: left-click toggles both windows; right-click opens options.
+- Draggable minimap button outside the rim: left-click toggles both windows; right-click toggles settings.
 - Per-character settings, counters, positions, and English/German localization.
 
 Lifetime XP is retained in saved data. Gold/hour, historical logs, and additional lifetime XP views are not implemented. Kill tracking is deliberately removed from the UI pending a separate Forever API feasibility check; existing saved kill counters are retained.

@@ -49,16 +49,6 @@ function UI.Panel(kind)
             point = point, relativeTo = "UIParent", relativePoint = relativePoint, offsetX = x, offsetY = y,
         })
     end)
-    frame.closeButton = UI.Button(frame, "×", 20, function()
-        ns:SetSetting(kind == "xp" and "showXPFrame" or "showGoldFrame", false)
-    end)
-    frame.closeButton:SetPoint("TOPRIGHT", -3, -3)
-    frame.closeButton:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(ns.L.CLOSE, 1, 1, 1)
-        GameTooltip:Show()
-    end)
-    frame.closeButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return frame
 end
 
@@ -98,9 +88,11 @@ end
 
 function UI:UpdateTicker()
     local visible = false
-    for _, frame in pairs(self.windows) do if frame:IsShown() then
+    for _, frame in pairs(self.windows) do
+        if frame:IsShown() then
             visible = true; break
-        end end
+        end
+    end
     if visible and not ticker then ticker = C_Timer.NewTicker(1, updateClocks) end
     if not visible and ticker then
         ticker:Cancel(); ticker = nil

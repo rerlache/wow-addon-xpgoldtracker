@@ -56,7 +56,8 @@
         "SECOND_ONELETTER_ABBR",
         "SECONDS_ABBR",
         "ITEM_SPELL_CHARGES",
-        "Settings"
+        "Settings",
+        "SettingsPanel"
     ],
     "chat.tools.terminal.autoApprove": {
         "Get-Command": true,

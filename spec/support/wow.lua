@@ -178,6 +178,9 @@ function Mock.New(saved, options)
     env.UIParent = create("Frame", "UIParent")
     env.Minimap = create("Frame", "Minimap", env.UIParent)
     env.GameTooltip = create("Frame", "GameTooltip", env.UIParent)
+    env.SettingsPanel = create("Frame", "SettingsPanel", env.UIParent)
+    env.SettingsPanel:Hide()
+    env.HideUIPanel = function(panel) panel:Hide() end
     env.C_Timer = {}
     function env.C_Timer.NewTicker(interval, callback)
         local timer = { interval = interval, callback = callback, due = world.now + interval }
@@ -211,6 +214,7 @@ function Mock.New(saved, options)
     function env.Settings.OpenToCategory(id)
         assert(not world.combat, "Settings opened in combat")
         world.openedCategory = id
+        env.SettingsPanel:Show()
         categories[id].panel:Show()
     end
 

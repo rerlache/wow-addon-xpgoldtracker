@@ -58,7 +58,11 @@ local function create()
     button:SetScript("OnHide", stopDrag)
     button:SetScript("OnClick", function(_, mouseButton)
         if dragging then return end
-        ns.Commands.Route(mouseButton == "RightButton" and "config" or "toggle")
+        if mouseButton == "RightButton" then
+            ns:FireCallback("TOGGLE_OPTIONS")
+        else
+            ns.Commands.Route("toggle")
+        end
     end)
     button:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")

@@ -134,9 +134,22 @@ function UI:OpenOptions()
     end
 end
 
+function UI:ToggleOptions()
+    if SettingsPanel and SettingsPanel:IsShown() then
+        if type(HideUIPanel) == "function" then
+            HideUIPanel(SettingsPanel)
+        else
+            SettingsPanel:Hide()
+        end
+        return
+    end
+    self:OpenOptions()
+end
+
 ns:RegisterCallback("DATABASE_READY", register)
 ns:RegisterCallback("SAFE_UI_READY", function() if pending then register() end end)
 ns:RegisterCallback("OPEN_OPTIONS", function() UI:OpenOptions() end)
+ns:RegisterCallback("TOGGLE_OPTIONS", function() UI:ToggleOptions() end)
 ns:RegisterCallback("SETTINGS_CHANGED", function()
     for _, page in ipairs(pages) do if page:IsShown() then syncPage(page) end end
 end)

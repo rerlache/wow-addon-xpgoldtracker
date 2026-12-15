@@ -338,7 +338,7 @@ test("played-time clocks are displayed in the XP frame", function()
     equal(xp.remainingText.point[2], 12 + columnWidth * 2); equal(xp.remainingText.point[3], -8)
     equal(xp.bar.point[3], -12 - (w.ns.Database.GetSetting("xpFontSize") + 6))
     equal(xp.totalPlayed.point[2], 12); equal(xp.totalPlayed.point[3],
-    -16 - (w.ns.Database.GetSetting("xpFontSize") + 6) * 2)
+        -16 - (w.ns.Database.GetSetting("xpFontSize") + 6) * 2)
     equal(xp.levelPlayed.point[2], 12 + columnWidth)
     equal(xp.etaText.point[2], 12 + columnWidth * 2)
     w:Fire("TIME_PLAYED_MSG", 50000, 3000)
@@ -450,6 +450,21 @@ test("minimap position uses radius 104 and persists drag and visibility", functi
     equal(button.scripts.OnUpdate, nil)
     w.ns:SetSetting("hideMinimapButton", true)
     equal(button:IsShown(), false)
+end)
+
+test("minimap clicks toggle both frames and settings without frame close buttons", function()
+    local w = Mock.New():Load():Start()
+    local button = w.ns.UI.MinimapButton
+    local gold, xp = w.ns.UI.windows.gold, w.ns.UI.windows.xp
+    equal(gold.closeButton, nil); equal(xp.closeButton, nil)
+    button.scripts.OnClick(button, "LeftButton")
+    equal(gold:IsShown(), false); equal(xp:IsShown(), false)
+    button.scripts.OnClick(button, "LeftButton")
+    equal(gold:IsShown(), true); equal(xp:IsShown(), true)
+    button.scripts.OnClick(button, "RightButton")
+    equal(w.env.SettingsPanel:IsShown(), true)
+    button.scripts.OnClick(button, "RightButton")
+    equal(w.env.SettingsPanel:IsShown(), false)
 end)
 
 test("all legacy slash aliases share the central router", function()
