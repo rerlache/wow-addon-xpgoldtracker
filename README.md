@@ -12,7 +12,7 @@
 
 <p align="center">
 	<a href="#xpgoldtracker">README</a> ·
-	<a href="CONTRIBUTING.md">Contributing</a> ·
+	<a href="https://github.com/rerlache/wow-addon-xpgoldtracker/blob/main/CONTRIBUTING.md">Contributing</a> ·
 	<a href="LICENSE">License</a>
 </p>
 
@@ -123,50 +123,16 @@ Loot-quality counts describe items looted during the current farm session, inclu
 
 The previous `/xgg`, `/xggo`, `/xggxp`, and `/xgggold` commands remain available as aliases, including `/xgggold reset`.
 
+Background transparency is separate from text visibility: **100% means a fully transparent background**, not invisible text. Window height is increased when needed to prevent the selected font size from overlapping rows.
+
+## Limitations
+
+- The mob count is an estimate based on up to the last 10 recognized mob-kill XP messages; it can be unavailable or incomplete.
+- Loot values use vendor prices, not market prices. Items used, transferred, or sold outside a merchant are not reconciled.
+- Blizzard options cannot be opened during combat. Played time is unavailable until the client supplies it.
+
+See the [contributing guide](https://github.com/rerlache/wow-addon-xpgoldtracker/blob/main/CONTRIBUTING.md) for technical limitations, development, and verification details.
+
 ## License
 
 XPGoldTracker is distributed under the [MIT License](LICENSE).
-
-Background transparency is separate from text visibility: **100% means a fully transparent background**, not invisible text. Window height is increased when needed to prevent the selected font size from overlapping rows.
-
-<details>
-<summary>Compatibility and limitations</summary>
-
-- Actual money and XP events are the primary data source. If registration fails, only the affected tracking path uses a one-second fallback. Polling sees **net changes** and cannot distinguish income from expenses occurring within the same interval.
-- Missing, failing, non-finite, and secret API samples are not treated as zero. After a gap, tracking establishes a fresh baseline rather than inventing gains or losses. Changes during that gap cannot be recovered.
-- More than one level between valid XP samples cannot be reconstructed without the intermediate thresholds. Known XP is retained, the session is marked incomplete, and its ETA is disabled.
-- `PLAYER_ENTERING_WORLD` must supply `isInitialLogin` and `isReloadingUi`. If these flags are missing, tracking pauses with a message rather than guessing and discarding a session.
-- Opening Blizzard options is blocked during combat. Ordinary addon statistics windows remain usable. Deferred category registration retries after combat without unexpectedly opening the panel.
-- Future SavedVariables schema versions are left untouched and tracking is disabled. Supported old schemas migrate additively; counters and valid settings are preserved.
-- Played time remains unavailable until a valid `TIME_PLAYED_MSG`. A level-up resets the local level clock without issuing ambiguous overlapping played-time requests.
-- The approximate mob count uses the average XP of up to the last 10 recognized, named mob-kill messages; quest XP is excluded. It resets on level-up, reload, or when XP tracking is toggled. Unsupported or secret messages and kills awarding no XP are not counted. Client event and message formats must be verified in Forever; the estimate can be unavailable or incomplete.
-- Item loot is counted from the client's localized self-loot messages. Vendor prices are not market prices; sales are reconciled conservatively from item-count drops and actual money gains while a merchant is open. Items sold outside a merchant, stored/transferred, or used are not reconciled, and untracked pre-existing inventory is not assigned item value.
-- Pending quality lookups are limited to 500 item types per farm session; further items without cached quality remain **Unknown**. Quality breakdowns are farm-session statistics, not lifetime totals.
-
-</details>
-
-## Development and verification
-
-Runtime files follow [XPGoldTracker.toc](XPGoldTracker.toc): locale tables, constants/utilities/bootstrap, remaining Core modules, then UI. Core owns data and game events; UI receives internal callbacks and uses public Core mutators. There are no bundled libraries.
-
-From the repository root, use `lua5.1 spec/validate.lua`, `lua5.1 spec/run.lua`, and `luacheck Core UI Locales spec` (or `lua` when it is Lua 5.1). The manifest check also compiles runtime files and checks namespace, load order, and Core/UI separation. The isolated tests exercise cold startup, migrations, API failures/secrets, event fallback, sessions, resets, level-ups, mob XP estimates, rested XP, loot-quality counts, settings, minimap behavior, and lazy UI. They do **not** substitute for running inside Forever.
-
-VS Code recommendations are in [.vscode/extensions.json](.vscode/extensions.json). The WoW API extension automatically resolves its installed annotation path, including version changes; do not copy another machine's extension path. Its Lua environment deliberately omits standalone file APIs; the test harness isolates those APIs explicitly. Existing personal terminal settings are not required to run tests or CI.
-
-Build an installable archive locally with `pwsh -File scripts/Package.ps1`. It uses the manifest as an allowlist and produces an archive under `dist/` with the required top-level folder, excluding tests, CI files, and editor configuration.
-
-Create and push an **annotated stable tag** in `vMAJOR.MINOR.PATCH` format to publish. The release workflow rejects lightweight/prerelease tags and checks the tag against the TOC version and the matching top section in `CHANGELOG.md`, then extracts those notes and runs all tests before publishing to GitHub and CurseForge for World of Warcraft: Forever. Set `X-Curse-Project-ID` in the TOC and configure the GitHub Actions secret `CF_API_TOKEN`. The CurseForge project must exist and be approved; do not create or push the release tag until the token is configured. The ordinary validation workflow runs on branch pushes, pull requests, and manual dispatch—not tag pushes—so release checks are not duplicated.
-
-<details>
-<summary>Required Forever smoke test before release</summary>
-
-1. Back up existing character SavedVariables. Test both a fresh character database and a migrated one.
-2. Verify login/reload flags with EventTrace; `/xgt debug` logs world-entry arguments.
-3. Loot single and stacked items, verify delayed vendor prices, sell tracked items to a merchant, and check that actual cash plus remaining item value does not double-count; also spend gold, earn XP, level up, and toggle tracking off/on.
-4. Confirm `/reload` keeps both sessions, relog resets them, and zoning resets neither.
-5. Start a new farm session: gold and item-session stats reset; XP and lifetime totals stay intact.
-6. Exercise General/XP/Gold settings, long German labels, UI scale changes, frame dragging, minimap dragging, and hiding/showing windows. Check minimum/maximum sizes and fonts; verify rested and un-rested XP bar labels, bonus segment, and bonus amount.
-7. Attempt options opening in combat and after combat. Check played time before and after a level-up.
-8. Use BugSack/BugGrabber or `/console scriptErrors 1`; enable `/console taintLog 1` for the test and verify no new addon errors or blocked actions.
-
-</details>
