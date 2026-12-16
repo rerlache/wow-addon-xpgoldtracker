@@ -2,29 +2,57 @@ local addonName, ns = ...
 local UI = ns.UI
 local category, pending = nil, false
 local pages = {}
-local checkboxes = {
-    { "enableGoldTracking", "TRACK_GOLD" }, { "enableXPTracking", "TRACK_XP" },
-    { "showXPFrame",        "SHOW_XP" }, { "showGoldFrame", "SHOW_GOLD" },
-    { "enableDebugLogging", "DEBUG" }, { "hideMinimapButton", "HIDE_MINIMAP" },
+local moduleCheckboxes = {
+    { "enableXPTracking", "TRACK_XP" }, { "enableGoldTracking", "TRACK_GOLD" },
 }
+local generalCheckboxes = { { "enableDebugLogging", "DEBUG" }, { "hideMinimapButton", "HIDE_MINIMAP" } }
 local sliders = {
     { "FrameWidth", "WIDTH" }, { "FrameHeight", "HEIGHT" },
     { "FontSize",   "FONT_SIZE" }, { "FrameTransparency", "TRANSPARENCY" },
 }
 
-local function checkbox(parent, key, labelKey, y)
+local function checkbox(parent, key, labelKey, y, addon)
     local control = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
     control:SetSize(26, 26)
     control:SetPoint("TOPLEFT", 20, y)
     local label = UI.Label(control, ns.L[labelKey])
     label:SetPoint("LEFT", control, "RIGHT", 4, 0)
     label:SetWidth(480)
-    control:SetScript("OnClick", function(self) ns:SetSetting(key, not not self:GetChecked()) end)
-    control.sync = function() control:SetChecked(ns.Database.GetSetting(key)) end
+    control:SetScript("OnClick", function(self)
+        if not addon or ns.API.IsAddonInstalled(addon) then ns:SetSetting(key, not not self:GetChecked()) end
+    end)
+    control.sync = function()
+        local available = not addon or ns.API.IsAddonInstalled(addon)
+        control:SetChecked(available and ns.Database.GetSetting(key))
+        if available then control:Enable() else control:Disable() end
+        control:SetAlpha(available and 1 or 0.4)
+    end
     return control
 end
 
-local function slider(parent, key, labelKey, y)
+local function tsmSourceDropdown(parent)
+    local control = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
+    control:SetSize(300, 24)
+    control:SetPoint("TOPLEFT", 24, -216)
+    control:Hide()
+    local label = UI.Label(control, ns.L.TSM_PRICE_SOURCE)
+    label:SetPoint("BOTTOMLEFT", control, "TOPLEFT", 0, 2)
+    local function isSelected(source) return ns.Database.GetSetting("tsmPriceSource") == source end
+    local function selectSource(source) ns:SetSetting("tsmPriceSource", source) end
+    control:SetupMenu(function(_, root)
+        for _, source in ipairs(ns.Constants.TSMPriceSources) do
+            root:CreateRadio(source, isSelected, selectSource, source)
+        end
+    end)
+    control.sync = function()
+        local visible = ns.Database.GetSetting("useTSM") and ns.API.IsAddonInstalled("TradeSkillMaster")
+        control:SetShown(visible)
+        if visible then control:OverrideText(ns.Database.GetSetting("tsmPriceSource")) end
+    end
+    return control
+end
+
+local function slider(parent, key, labelKey, y, enabledKey)
     local rule = ns.Constants.Settings[key]
     local control = CreateFrame("Slider", nil, parent)
     control:SetOrientation("HORIZONTAL")
@@ -47,6 +75,10 @@ local function slider(parent, key, labelKey, y)
         local current = ns.Database.GetSetting(key)
         control:SetValue(current)
         value:SetText(tostring(current))
+        local enabled = ns.Database.GetSetting(enabledKey)
+        if enabled then control:Enable() else control:Disable() end
+        control:SetAlpha(enabled and 1 or 0.4)
+        label:SetAlpha(enabled and 1 or 0.4)
         syncing = false
     end
     control:SetScript("OnValueChanged", function(_, newValue)
@@ -70,8 +102,14 @@ local function buildPage(page)
     local title = UI.Label(page, ns.L.TITLE .. " — " .. ns.L[page.titleKey], 18)
     title:SetPoint("TOPLEFT", 24, -16)
     if page.kind == "general" then
-        for index, entry in ipairs(checkboxes) do
-            page.controls[#page.controls + 1] = checkbox(page, entry[1], entry[2], -55 - (index - 1) * 34)
+        local heading = UI.Label(page, ns.L.MODULES_HEADER)
+        heading:SetPoint("TOPLEFT", 24, -55)
+        heading:SetTextColor(1, 0.82, 0.35)
+        for index, entry in ipairs(moduleCheckboxes) do
+            page.controls[#page.controls + 1] = checkbox(page, entry[1], entry[2], -78 - (index - 1) * 34)
+        end
+        for index, entry in ipairs(generalCheckboxes) do
+            page.controls[#page.controls + 1] = checkbox(page, entry[1], entry[2], -175 - (index - 1) * 34)
         end
         local hint = UI.Label(page, ns.L.SESSION_HINT)
         hint:SetPoint("TOPLEFT", 24, -285)
@@ -79,11 +117,24 @@ local function buildPage(page)
         local reset = UI.Button(page, ns.L.RESET_GOLD, 200, function() ns:ResetGoldSession() end)
         reset:SetPoint("TOPLEFT", 24, -350)
     else
+        local enabledKey = page.kind == "xp" and "enableXPTracking" or "enableGoldTracking"
+        local showKey = page.kind == "xp" and "showXPFrame" or "showGoldFrame"
+        local trackLabel = page.kind == "xp" and "TRACK_XP" or "TRACK_GOLD"
+        local showLabel = page.kind == "xp" and "SHOW_XP" or "SHOW_GOLD"
+        page.controls[#page.controls + 1] = checkbox(page, enabledKey, trackLabel, -55)
+        page.controls[#page.controls + 1] = checkbox(page, showKey, showLabel, -89)
+        local offset, step, hintY = 0, 78, -440
+        if page.kind == "gold" then
+            page.controls[#page.controls + 1] = checkbox(page, "useAuctionator", "USE_AUCTIONATOR", -123, "Auctionator")
+            page.controls[#page.controls + 1] = checkbox(page, "useTSM", "USE_TSM", -157, "TradeSkillMaster")
+            page.controls[#page.controls + 1] = tsmSourceDropdown(page)
+            offset, step, hintY = 115, 62, -503
+        end
         for index, entry in ipairs(sliders) do
-            page.controls[#page.controls + 1] = slider(page, page.kind .. entry[1], entry[2], -65 - (index - 1) * 78)
+            page.controls[#page.controls + 1] = slider(page, page.kind .. entry[1], entry[2], -135 - offset - (index - 1) * step, enabledKey)
         end
         local hint = UI.Label(page, ns.L.TRANSPARENCY_HINT)
-        hint:SetPoint("TOPLEFT", 24, -370)
+        hint:SetPoint("TOPLEFT", 24, hintY)
         hint:SetWidth(500); hint:SetWordWrap(true)
     end
     syncPage(page)

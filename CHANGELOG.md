@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.0
+
+- Split XP and gold tracking into independently configurable modules with dynamically registered events.
+- Add XP and gold hourly rates that exclude time while tracking is disabled.
+- Estimate eligible item values using optional Auctionator and TradeSkillMaster prices, with vendor-price safeguards and sale reconciliation.
+- Show remaining item value by quality and migrate existing SavedVariables without discarding historical counts.
+- Group module settings and add tracking and visibility controls to each module's settings page.
+- Add independent Auctionator and TradeSkillMaster pricing controls to Gold settings.
+- Allow choosing the TSM AuctionDB price source.
+- Let players show or hide individual GoldFrame rows using its grouped context menu.
+- Remove the separate lifetime items-held row; its value remains included in the lifetime total.
+
 ## 1.0.0 (2026-12-15)
 
 - Add a rested-XP overlay and show the current XP at the left and total XP required at the right of the XP bar.

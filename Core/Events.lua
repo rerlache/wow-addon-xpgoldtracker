@@ -4,6 +4,7 @@ ns.Events = Events
 local frame = CreateFrame("Frame") -- Infrastructure only; no visual Core widgets.
 local handlers, registered = {}, {}
 local fallbackMoney, fallbackXP, worldEntered = false, false, false
+local fallbackTicker
 
 local function onEvent(_, event, ...)
     local handler = handlers[event]
@@ -72,6 +73,42 @@ local function logout()
     ns.Tracking.TrackXP()
 end
 
+local function configureTrackingEvents()
+    if not ns.Database.IsReady() then return end
+    if ns.Database.GetSetting("enableXPTracking") then
+        fallbackXP = not Events.Register("PLAYER_XP_UPDATE", xpUpdate)
+        if not Events.Register("PLAYER_LEVEL_UP", levelUp) then fallbackXP = true end
+        ns.Tracking.ConfigureMobXP(Events.Register("CHAT_MSG_COMBAT_XP_GAIN", ns.Tracking.TrackMobXP))
+    else
+        fallbackXP = false
+        Events.Unregister("PLAYER_XP_UPDATE")
+        Events.Unregister("PLAYER_LEVEL_UP")
+        Events.Unregister("CHAT_MSG_COMBAT_XP_GAIN")
+        ns.Tracking.ConfigureMobXP(false)
+    end
+    if ns.Database.GetSetting("enableGoldTracking") then
+        fallbackMoney = not Events.Register("PLAYER_MONEY", ns.Tracking.TrackMoney)
+        Events.Register("CHAT_MSG_LOOT", ns.Tracking.TrackLootMessage)
+        Events.Register("BAG_UPDATE_DELAYED", ns.Tracking.TrackItemCounts)
+        Events.Register("MERCHANT_SHOW", ns.Tracking.MerchantOpened)
+        Events.Register("MERCHANT_CLOSED", ns.Tracking.MerchantClosed)
+    else
+        fallbackMoney = false
+        Events.Unregister("PLAYER_MONEY")
+        Events.Unregister("CHAT_MSG_LOOT")
+        Events.Unregister("BAG_UPDATE_DELAYED")
+        Events.Unregister("MERCHANT_SHOW")
+        Events.Unregister("MERCHANT_CLOSED")
+    end
+    if fallbackMoney or fallbackXP then
+        ns:WarnOnce("POLLING_LIMIT")
+        if not fallbackTicker then fallbackTicker = C_Timer.NewTicker(1, pollFallback) end
+    elseif fallbackTicker then
+        fallbackTicker:Cancel()
+        fallbackTicker = nil
+    end
+end
+
 local function addonLoaded(loadedName)
     if loadedName ~= addonName then return end
     Events.Unregister("ADDON_LOADED")
@@ -82,19 +119,11 @@ local function addonLoaded(loadedName)
     Events.Register("TIME_PLAYED_MSG", ns.PlayedTime.Receive)
     Events.Register("UPDATE_EXHAUSTION", restedXPChanged)
     Events.Register("PLAYER_UPDATE_RESTING", restedXPChanged)
-    fallbackMoney = not Events.Register("PLAYER_MONEY", ns.Tracking.TrackMoney)
-    fallbackXP = not Events.Register("PLAYER_XP_UPDATE", xpUpdate)
-    if not Events.Register("PLAYER_LEVEL_UP", levelUp) then fallbackXP = true end
-    ns.Tracking.ConfigureMobXP(Events.Register("CHAT_MSG_COMBAT_XP_GAIN", ns.Tracking.TrackMobXP))
-    Events.Register("CHAT_MSG_LOOT", ns.Tracking.TrackLootMessage)
     Events.Register("ITEM_DATA_LOAD_RESULT", ns.Tracking.ItemDataLoaded)
-    Events.Register("BAG_UPDATE_DELAYED", ns.Tracking.TrackItemCounts)
-    Events.Register("MERCHANT_SHOW", ns.Tracking.MerchantOpened)
-    Events.Register("MERCHANT_CLOSED", ns.Tracking.MerchantClosed)
-    if fallbackMoney or fallbackXP then
-        ns:WarnOnce("POLLING_LIMIT")
-        C_Timer.NewTicker(1, pollFallback)
-    end
+    configureTrackingEvents()
     ns:FireCallback("DATABASE_READY")
 end
+ns:RegisterCallback("SETTINGS_CHANGED", function(key)
+    if key == "enableXPTracking" or key == "enableGoldTracking" then configureTrackingEvents() end
+end)
 Events.Register("ADDON_LOADED", addonLoaded)

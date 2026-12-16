@@ -1,13 +1,26 @@
 local addonName, ns = ...
 
 ns.Constants = {
-    SchemaVersion = 5,
+    SchemaVersion = 6,
     MaxTrackedItemTypes = 500,
     Icon = "Interface\\Icons\\INV_Misc_Coin_01",
     MinimapRadius = 104,
+    TSMPriceSources = {
+        "DBRegionMarketAvg", "DBRegionSaleAvg", "DBRegionHistorical",
+        "DBMarket", "DBMinBuyout", "DBRecent", "DBHistorical",
+    },
+    GoldDisplayRows = {
+        "character", "farmDuration",
+        "sessionCash", "sessionSpent", "sessionItemValue", "sessionTotal", "sessionRate",
+        "q0", "q1", "q2", "q3", "q4", "q5",
+        "totalCash", "totalSpent", "totalTotal",
+    },
     Settings = {
         enableGoldTracking = { default = true },
         enableXPTracking = { default = true },
+        useAuctionator = { default = true },
+        useTSM = { default = true },
+        tsmPriceSource = { default = "DBRegionMarketAvg" },
         showXPFrame = { default = true },
         showGoldFrame = { default = true },
         enableDebugLogging = { default = false },
@@ -35,3 +48,7 @@ ns.Constants = {
         BOTTOMRIGHT = true,
     },
 }
+ns.Constants.Settings.tsmPriceSource.values = ns.Constants.TSMPriceSources
+for _, name in ipairs(ns.Constants.GoldDisplayRows) do
+    ns.Constants.Settings["goldRow_" .. name] = { default = true }
+end

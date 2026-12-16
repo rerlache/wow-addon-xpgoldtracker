@@ -20,7 +20,7 @@ From the repository root, install or make available Lua 5.1 and Luacheck, then r
 
 The tests do not replace an in-game test in Forever. If you cannot test in game, say so in the pull request.
 
-Runtime files follow [XPGoldTracker.toc](XPGoldTracker.toc): locale tables, constants/utilities/bootstrap, remaining Core modules, then UI. Core owns data and game events; UI receives internal callbacks and uses public Core mutators. The isolated tests exercise cold startup, migrations, API failures/secrets, event fallback, sessions, resets, level-ups, mob XP estimates, rested XP, loot-quality counts, settings, minimap behavior, and lazy UI.
+Runtime files follow [XPGoldTracker.toc](XPGoldTracker.toc): locale tables, constants/utilities/bootstrap, remaining Core modules, then UI. Core owns data and game events; UI receives internal callbacks and uses public Core mutators. The isolated tests exercise cold startup, migrations, API failures/secrets, event fallback, sessions, resets, level-ups, mob XP estimates, rested XP, loot-quality values, settings, minimap behavior, and lazy UI.
 
 VS Code recommendations are in [.vscode/extensions.json](.vscode/extensions.json). The WoW API extension automatically resolves its installed annotation path, including version changes; do not copy another machine's extension path. Its Lua environment deliberately omits standalone file APIs; the test harness isolates those APIs explicitly. Existing personal terminal settings are not required to run tests or CI.
 
@@ -36,8 +36,8 @@ Build an installable archive locally with `pwsh -File scripts/Package.ps1`. It u
 - Future SavedVariables schema versions are left untouched and tracking is disabled. Supported old schemas migrate additively; counters and valid settings are preserved.
 - Played time remains unavailable until a valid `TIME_PLAYED_MSG`. A level-up resets the local level clock without issuing ambiguous overlapping played-time requests.
 - The approximate mob count uses the average XP of up to the last 10 recognized, named mob-kill messages; quest XP is excluded. It resets on level-up, reload, or when XP tracking is toggled. Unsupported or secret messages and kills awarding no XP are not counted. Client event and message formats must be verified in Forever; the estimate can be unavailable or incomplete.
-- Item loot is counted from the client's localized self-loot messages. Vendor prices are not market prices; sales are reconciled conservatively from item-count drops and actual money gains while a merchant is open. Items sold outside a merchant, stored/transferred, or used are not reconciled, and untracked pre-existing inventory is not assigned item value.
-- Pending quality lookups are limited to 500 item types per farm session; further items without cached quality remain **Unknown**. Quality breakdowns are farm-session statistics, not lifetime totals.
+- Item loot is counted from the client's localized self-loot messages. Optional market estimates are bounded below by vendor prices; sales are reconciled using vendor proceeds and item-count drops while a merchant is open. Items sold outside a merchant, stored/transferred, or used are not reconciled, and untracked pre-existing inventory is not assigned item value.
+- Pending quality lookups are limited to 500 item types per farm session. The displayed quality breakdown is the value of remaining farm-session holdings, not lifetime totals or historical counts.
 
 ## Before opening a pull request
 

@@ -47,14 +47,79 @@ function API.GetItemCount(itemID)
     return ns.Utils.NonNegative(count)
 end
 
-function API.GetItemDetails(itemID)
+function API.IsAddonInstalled(name)
+    if type(C_AddOns) ~= "table" or type(C_AddOns.GetAddOnInfo) ~= "function" then
+        ns:WarnOnce("ADDON_DETECTION_ERROR")
+        return false
+    end
+    local ok, installedName = pcall(C_AddOns.GetAddOnInfo, name)
+    if not ok or (type(issecretvalue) == "function" and issecretvalue(installedName)) then
+        ns:WarnOnce("ADDON_DETECTION_ERROR")
+        return false
+    end
+    return type(installedName) == "string" and installedName ~= ""
+end
+
+local function isBoundInBags(itemID)
+    if type(C_Container) ~= "table" or type(C_Container.GetContainerNumSlots) ~= "function"
+        or type(C_Container.GetContainerItemID) ~= "function"
+        or type(ItemLocation) ~= "table" or type(ItemLocation.CreateFromBagAndSlot) ~= "function"
+        or type(C_Item.IsBound) ~= "function" then return false end
+    for bag = 0, NUM_BAG_SLOTS or 4 do
+        local slots = numberFrom(C_Container.GetContainerNumSlots, bag) or 0
+        for slot = 1, slots do
+            if numberFrom(C_Container.GetContainerItemID, bag, slot) == itemID then
+                local ok, location = pcall(ItemLocation.CreateFromBagAndSlot, ItemLocation, bag, slot)
+                if not ok or not location or (type(issecretvalue) == "function" and issecretvalue(location)) then
+                    return true
+                else
+                    local boundOK, bound = pcall(C_Item.IsBound, location)
+                    if not boundOK or (type(issecretvalue) == "function" and issecretvalue(bound))
+                        or type(bound) ~= "boolean" then return true end
+                    if bound then return true end
+                end
+            end
+        end
+    end
+    return false
+end
+
+function API.GetItemDetails(itemID, itemLink)
     itemID = ns.Utils.NonNegative(itemID)
     if not itemID or itemID == 0 or type(C_Item) ~= "table" or type(C_Item.GetItemInfo) ~= "function" then return nil end
     local result = { pcall(C_Item.GetItemInfo, itemID) }
     if not result[1] then return nil end
     local quality = ns.Utils.NonNegative(result[4])
     if quality and quality > 7 then quality = nil end
-    return ns.Utils.NonNegative(result[12]), quality
+    local vendor = ns.Utils.NonNegative(result[12])
+    local bindType = ns.Utils.NonNegative(result[15])
+    if type(issecretvalue) == "function" and
+        (issecretvalue(itemLink) or issecretvalue(result[15])) then return vendor, quality, vendor end
+    local link = itemLink or result[3]
+    if vendor == nil or quality == nil or quality == 0 or bindType == 1 or bindType == 4
+        or isBoundInBags(itemID)
+        or (type(issecretvalue) == "function" and issecretvalue(link)) or type(link) ~= "string" then
+        return vendor, quality, vendor
+    end
+    local auctionPrice, tsmPrice
+    if ns.Database.GetSetting("useAuctionator") and API.IsAddonInstalled("Auctionator")
+        and type(Auctionator) == "table" and type(Auctionator.API) == "table"
+        and type(Auctionator.API.v1) == "table" then
+        auctionPrice = numberFrom(Auctionator.API.v1.GetAuctionPriceByItemLink, addonName, link)
+    end
+    if ns.Database.GetSetting("useTSM") and API.IsAddonInstalled("TradeSkillMaster")
+        and type(TSM_API) == "table" and type(TSM_API.ToItemString) == "function"
+        and type(TSM_API.GetCustomPriceValue) == "function" then
+        local ok, itemString = pcall(TSM_API.ToItemString, link)
+        if ok and not (type(issecretvalue) == "function" and issecretvalue(itemString))
+            and type(itemString) == "string" then
+            tsmPrice = numberFrom(TSM_API.GetCustomPriceValue, ns.Database.GetSetting("tsmPriceSource"), itemString)
+        end
+    end
+    if auctionPrice == 0 then auctionPrice = nil end
+    if tsmPrice == 0 then tsmPrice = nil end
+    local market = auctionPrice and tsmPrice and math.min(auctionPrice, tsmPrice) or auctionPrice or tsmPrice
+    return math.max(vendor, market or 0), quality, vendor
 end
 
 function API.GetItemSellPrice(itemID)

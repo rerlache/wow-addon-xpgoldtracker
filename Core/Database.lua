@@ -44,6 +44,11 @@ local migrations = {
         end
         if type(session.itemQualityPending) ~= "table" then session.itemQualityPending = {} end
     end,
+    [6] = function(data)
+        local session = section(data, "session")
+        session.xpPausedSeconds = 0
+        session.goldPausedSeconds = 0
+    end,
 }
 
 local function normalizeQualities(session)
@@ -83,12 +88,15 @@ local function normalizeHoldings(holdings)
         local item = holdings[id] or holdings[tostring(id)]
         if type(item) == "table" then
             local count, price = U.NonNegative(item.count), U.NonNegative(item.unitPrice)
+            local quality = U.NonNegative(item.quality)
             if count and count > 0 and price then
                 local itemValue = U.NonNegative(count * price)
                 if itemValue then
                     normalized[id] = {
                         count = count,
                         unitPrice = price,
+                        vendorPrice = U.NonNegative(item.vendorPrice),
+                        quality = quality and quality <= 7 and quality or nil,
                         priceKnown = item.priceKnown == true or
                             price > 0
                     }
@@ -103,9 +111,16 @@ end
 local function setItemValue(values)
     local holdings, value = normalizeHoldings(values.itemHoldings)
     values.itemHoldings, values.itemValueCopper = holdings, value
+    local qualities = { unknown = 0 }
+    for quality = 0, 7 do qualities[quality] = 0 end
+    for _, item in pairs(holdings) do
+        local key = item.quality or "unknown"
+        qualities[key] = math.min(9007199254740991, qualities[key] + item.count * item.unitPrice)
+    end
+    values.itemQualityValues = qualities
 end
 
-local function addHoldings(values, itemID, quantity, unitPrice)
+local function addHoldings(values, itemID, quantity, unitPrice, quality, vendorPrice)
     local priceKnown = unitPrice ~= nil
     unitPrice = unitPrice or 0
     local item = values.itemHoldings[itemID]
@@ -118,6 +133,8 @@ local function addHoldings(values, itemID, quantity, unitPrice)
     elseif priceKnown then
         item.unitPrice, item.priceKnown = unitPrice, true
     end
+    if quality ~= nil then item.quality = quality end
+    if vendorPrice ~= nil then item.vendorPrice = vendorPrice end
     item.count = U.NonNegative(item.count + quantity, item.count)
     setItemValue(values)
     return true
@@ -172,6 +189,19 @@ function Database.Initialize()
     if data.session.goldStartedAt == 0 or data.session.goldStartedAt > time() then data.session.goldStartedAt = time() end
     data.session.xpIncomplete = data.session.xpIncomplete == true
     for key in pairs(C.Settings) do data.settings[key] = U.Setting(key, data.settings[key]) end
+    for _, kind in ipairs({ "xp", "gold" }) do
+        local session = data.session
+        session[kind .. "PausedSeconds"] = U.NonNegative(session[kind .. "PausedSeconds"], 0)
+        local pausedAt = U.NonNegative(session[kind .. "PausedAt"])
+        if not data.settings[kind == "xp" and "enableXPTracking" or "enableGoldTracking"] then
+            session[kind .. "PausedAt"] = pausedAt and math.min(pausedAt, time()) or time()
+        else
+            if pausedAt then
+                session[kind .. "PausedSeconds"] = session[kind .. "PausedSeconds"] + math.max(0, time() - pausedAt)
+            end
+            session[kind .. "PausedAt"] = nil
+        end
+    end
     for name, position in pairs(data.framePositions) do data.framePositions[name] = validPosition(position) end
     data.schemaVersion = C.SchemaVersion
     db, XPGoldDB, ready = data, data, true
@@ -186,6 +216,19 @@ function Database.SetSetting(key, value)
     if not ready or not C.Settings[key] then return false end
     value = U.Setting(key, value)
     if db.settings[key] == value then return false end
+    local kind = key == "enableXPTracking" and "xp" or key == "enableGoldTracking" and "gold"
+    if kind then
+        local session, now = db.session, time()
+        if value then
+            local pausedAt = session[kind .. "PausedAt"]
+            if pausedAt then
+                session[kind .. "PausedSeconds"] = session[kind .. "PausedSeconds"] + math.max(0, now - pausedAt)
+            end
+            session[kind .. "PausedAt"] = nil
+        else
+            session[kind .. "PausedAt"] = now
+        end
+    end
     db.settings[key] = value
     ns:FireCallback("SETTINGS_CHANGED", key, value)
     return true
@@ -211,7 +254,7 @@ function Database.AddData(name, key, amount)
     Database.SetData(name, key, (db[name][key] or 0) + amount)
 end
 
-function Database.AddItemLoot(itemID, quantity, unitPrice, quality)
+function Database.AddItemLoot(itemID, quantity, unitPrice, quality, vendorPrice)
     if not ready then return false end
     itemID, quantity = U.NonNegative(itemID), U.NonNegative(quantity)
     unitPrice = U.NonNegative(unitPrice)
@@ -223,7 +266,7 @@ function Database.AddItemLoot(itemID, quantity, unitPrice, quality)
     for _, name in ipairs({ "session", "totals" }) do
         local values = db[name]
         values.itemLootCount = U.NonNegative(values.itemLootCount + quantity, values.itemLootCount)
-        if canTrack then addHoldings(values, itemID, quantity, unitPrice) end
+        if canTrack then addHoldings(values, itemID, quantity, unitPrice, quality, vendorPrice) end
     end
     local session, key = db.session, quality or "unknown"
     session.itemQualityCounts[key] = U.NonNegative(session.itemQualityCounts[key] + quantity,
@@ -245,13 +288,22 @@ function Database.ResolveItemQuality(itemID, quality)
     itemID, quality = U.NonNegative(itemID), U.NonNegative(quality)
     if not itemID or not quality or quality > 7 then return false end
     local session = db.session
+    local changed = false
+    for _, name in ipairs({ "session", "totals" }) do
+        local item = db[name].itemHoldings[itemID]
+        if item and item.quality ~= quality then
+            item.quality = quality
+            setItemValue(db[name])
+            changed = true
+        end
+    end
     local pending = session.itemQualityPending[itemID]
-    if not pending then return false end
+    if not pending then return changed end
     local counts = session.itemQualityCounts
     local amount = math.min(pending, counts.unknown, 9007199254740991 - counts[quality])
     counts.unknown, counts[quality] = counts.unknown - amount, counts[quality] + amount
     session.itemQualityPending[itemID] = nil
-    return amount > 0
+    return changed or amount > 0
 end
 
 function Database.GetPendingQualityIDs()
@@ -260,7 +312,7 @@ function Database.GetPendingQualityIDs()
     return ids
 end
 
-function Database.SetItemPrice(itemID, unitPrice)
+function Database.SetItemPrice(itemID, unitPrice, vendorPrice)
     if not ready then return false end
     itemID, unitPrice = U.NonNegative(itemID), U.NonNegative(unitPrice)
     if not itemID or not unitPrice then return false end
@@ -268,7 +320,9 @@ function Database.SetItemPrice(itemID, unitPrice)
     for _, name in ipairs({ "session", "totals" }) do
         local item = db[name].itemHoldings[itemID]
         if item then
-            item.unitPrice, item.priceKnown = unitPrice, true; setItemValue(db[name]); found = true
+            item.unitPrice, item.priceKnown = unitPrice, true
+            if vendorPrice ~= nil then item.vendorPrice = U.NonNegative(vendorPrice) end
+            setItemValue(db[name]); found = true
         end
     end
     return found
@@ -278,7 +332,7 @@ function Database.GetTrackedItem(name, itemID)
     if not ready or (name ~= "session" and name ~= "totals") then return 0, 0 end
     local item = db[name].itemHoldings[itemID]
     if not item then return 0, 0 end
-    return item.count, item.unitPrice, item.priceKnown == true or item.unitPrice > 0
+    return item.count, item.unitPrice, item.priceKnown == true or item.unitPrice > 0, item.vendorPrice, item.quality
 end
 
 function Database.GetTrackedItemIDs()
@@ -324,8 +378,12 @@ function Database.ResetSession()
     if not ready then return end
     local session = db.session
     session.startedAt, session.goldStartedAt = time(), time()
+    session.xpPausedSeconds, session.goldPausedSeconds = 0, 0
+    session.xpPausedAt = not db.settings.enableXPTracking and time() or nil
+    session.goldPausedAt = not db.settings.enableGoldTracking and time() or nil
     session.moneyCopper, session.moneySpentCopper, session.xp, session.xpThisLevel = 0, 0, 0, 0
     session.itemLootCount, session.itemValueCopper, session.itemHoldings = 0, 0, {}
+    setItemValue(session)
     session.itemQualityCounts, session.itemQualityPending = {}, {}
     normalizeQualities(session)
     session.startingLevel, session.xpIncomplete = ns.API.GetUnitLevel() or 0, false
@@ -334,7 +392,10 @@ end
 function Database.ResetGoldSession()
     if not ready then return end
     db.session.moneyCopper, db.session.moneySpentCopper, db.session.goldStartedAt = 0, 0, time()
+    db.session.goldPausedSeconds = 0
+    db.session.goldPausedAt = not db.settings.enableGoldTracking and time() or nil
     db.session.itemLootCount, db.session.itemValueCopper, db.session.itemHoldings = 0, 0, {}
+    setItemValue(db.session)
     db.session.itemQualityCounts, db.session.itemQualityPending = {}, {}
     normalizeQualities(db.session)
 end

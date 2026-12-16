@@ -3,7 +3,7 @@
 local io, loadfile = io, loadfile
 local expected = {
     "Locales/enUS.lua", "Locales/deDE.lua", "Core/Constants.lua", "Core/Utils.lua",
-    "Core/Init.lua", "Core/Compatibility.lua", "Core/Database.lua", "Core/Tracking.lua",
+    "Core/Init.lua", "Core/Compatibility.lua", "Core/Database.lua", "Core/XPTracking.lua", "Core/GoldTracking.lua",
     "Core/PlayedTime.lua", "Core/Events.lua", "Core/SlashCommands.lua",
     "UI/Widgets.lua", "UI/MinimapButton.lua", "UI/Settings.lua", "UI/GoldFrame.lua", "UI/XPFrame.lua",
 }
@@ -26,6 +26,7 @@ end
 assert(metadata.Interface == "16001", "Target must remain Forever Interface 16001")
 assert(metadata.Title == "XPGoldTracker" and metadata["Title-deDE"] == "XPGoldTracker", "Incorrect addon title")
 assert(metadata.SavedVariablesPerCharacter == "XPGoldDB", "Character data scope changed")
+assert(metadata.OptionalDeps == "Auctionator, TradeSkillMaster", "Pricing addon dependencies missing")
 assert(metadata["X-Curse-Project-ID"] ~= "999999", "Remove the placeholder project ID")
 assert(#files == #expected, "Unexpected number of runtime files")
 for index, path in ipairs(files) do

@@ -72,8 +72,22 @@ local function apply(frame)
     frame.mobsText:SetPoint("TOPLEFT", 12 + columnWidth, -16 - row * 3)
 end
 
+local function updateLevel(frame, data)
+    local rate = data.xpElapsed >= 5 and math.floor(data.sessionXP / data.xpElapsed * 3600)
+    local level = data.level and L.XP_LEVEL:format(data.level) or L.UNAVAILABLE
+    local label = frame.levelText
+    label:SetText(L.XP_LEVEL_RATE:format(level, rate and U.FormatNumber(rate) or "-"))
+    local path, _, flags = label:GetFont()
+    local size = ns.Database.GetSetting("xpFontSize")
+    label:SetFont(path, size, flags)
+    local textWidth = label:GetUnboundedStringWidth()
+    if textWidth > label:GetWidth() then
+        label:SetFont(path, math.max(6, math.floor(size * label:GetWidth() / textWidth)), flags)
+    end
+end
+
 local function render(frame, data)
-    frame.levelText:SetText(data.level and L.XP_LEVEL:format(data.level) or L.UNAVAILABLE)
+    updateLevel(frame, data)
     if data.currentXP and data.requiredXP and data.requiredXP > 0 then
         frame.currentXPText:SetText(L.CURRENT_XP:format(U.FormatNumber(data.currentXP)))
         frame.requiredXPText:SetText(L.TOTAL_XP:format(U.FormatNumber(data.requiredXP)))
@@ -120,11 +134,12 @@ local function render(frame, data)
 end
 
 local function clocks(frame, data)
-    local rate = data.elapsed > 0 and data.sessionXP * 3600 / data.elapsed or 0
+    if not data.mobXPEnabled then render(frame, data) end
+    local rate = data.xpElapsed > 0 and data.sessionXP * 3600 / data.xpElapsed or 0
     frame.durationText:SetText(L.SESSION_DURATION:format(U.Duration(data.elapsed)))
     frame.totalPlayed:SetText(L.TOTAL_PLAYED:format(data.totalPlayed and U.Duration(data.totalPlayed) or L.UNAVAILABLE))
     frame.levelPlayed:SetText(L.LEVEL_PLAYED:format(data.levelPlayed and U.Duration(data.levelPlayed) or L.UNAVAILABLE))
-    if data.level then frame.levelText:SetText(L.XP_LEVEL:format(data.level)) end
+    updateLevel(frame, data)
     local eta = L.CALCULATING
     if data.maxLevel then
         eta = L.MAX_LEVEL

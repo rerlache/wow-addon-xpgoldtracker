@@ -45,6 +45,283 @@ test("event dispatcher really registers game events", function()
     assert(w.registrations.MERCHANT_SHOW, "MERCHANT_SHOW is not registered")
 end)
 
+test("module event registration follows saved settings and toggles", function()
+    local w = Mock.New({ settings = { enableXPTracking = false, enableGoldTracking = false } }):Load():Start(true)
+    local xp = { "PLAYER_XP_UPDATE", "CHAT_MSG_COMBAT_XP_GAIN", "PLAYER_LEVEL_UP" }
+    local gold = { "PLAYER_MONEY", "CHAT_MSG_LOOT", "MERCHANT_SHOW", "MERCHANT_CLOSED", "BAG_UPDATE_DELAYED" }
+    local function registered(event)
+        for _, frame in ipairs(w.frames) do if frame.events[event] then return true end end
+        return false
+    end
+    for _, event in ipairs(xp) do equal(registered(event), false) end
+    for _, event in ipairs(gold) do equal(registered(event), false) end
+    w.ns:SetSetting("enableXPTracking", true)
+    w.ns:SetSetting("enableGoldTracking", true)
+    for _, event in ipairs(xp) do equal(registered(event), true) end
+    for _, event in ipairs(gold) do equal(registered(event), true) end
+    w.ns:SetSetting("enableXPTracking", false)
+    w.ns:SetSetting("enableGoldTracking", false)
+    for _, event in ipairs(xp) do equal(registered(event), false) end
+    for _, event in ipairs(gold) do equal(registered(event), false) end
+end)
+
+test("tracking clocks and hourly rates pause separately across reload and reset", function()
+    local w = Mock.New():Load():Start()
+    local xp, gold = w.ns.UI.windows.xp, w.ns.UI.windows.gold
+    equal(gold.sessionRateValue:GetText(), "-")
+    equal(xp.levelText:GetText(), "Level 10 (- XP/h)")
+    equal(xp.rateText, nil)
+    w.money = 1100; w:Fire("PLAYER_MONEY")
+    w.xp = 950; w:Fire("PLAYER_XP_UPDATE", "player")
+    w:Tick(5)
+    equal(gold.sessionRateValue:GetText(), w.ns.Utils.Currency(72000) .. "/h")
+    equal(xp.levelText:GetText(), "Level 10 (36,000 XP/h)")
+    w:Tick(5)
+    equal(xp.levelText:GetText(), "Level 10 (18,000 XP/h)")
+    w.ns:SetSetting("enableGoldTracking", false)
+    w:Tick(10)
+    equal(w.ns:GetSnapshot().goldElapsed, 10)
+    equal(w.ns:GetSnapshot().xpElapsed, 20)
+    w.ns:SetSetting("enableXPTracking", false)
+    local reload = Mock.New(w.env.XPGoldDB):Load()
+    reload.now = w.now + 10
+    reload:Start(true)
+    equal(reload.ns:GetSnapshot().goldElapsed, 10)
+    equal(reload.ns:GetSnapshot().xpElapsed, 20)
+    reload.ns:SetSetting("enableGoldTracking", true)
+    reload.ns:SetSetting("enableXPTracking", true)
+    reload:Tick(5)
+    equal(reload.ns:GetSnapshot().goldElapsed, 15)
+    equal(reload.ns:GetSnapshot().xpElapsed, 25)
+    reload.ns:ResetGoldSession()
+    equal(reload.ns:GetSnapshot().goldElapsed, 0)
+    equal(reload.ns:GetSnapshot().xpElapsed, 25)
+end)
+
+test("XP rate stays beside the level in German and fits narrow frames", function()
+    local w = Mock.New(nil, { locale = "deDE" }):Load():Start()
+    w.ns:SetSetting("xpFrameWidth", 300)
+    w.ns:SetSetting("xpFontSize", 20)
+    w.xp = 950; w:Fire("PLAYER_XP_UPDATE", "player")
+    w:Tick(5)
+    local level = w.ns.UI.windows.xp.levelText
+    equal(level:GetText(), "Stufe 10 (36.000 EP/h)")
+    assert(level:GetUnboundedStringWidth() <= level:GetWidth())
+    assert(select(2, level:GetFont()) < 20)
+end)
+
+test("market valuation uses conservative prices and vendor floors", function()
+    local w = Mock.New(nil, { installedAddons = { Auctionator = true, TradeSkillMaster = true } }):Load():Start()
+    local id = 1900
+    w.items[id] = { name = "Item", link = "|Hitem:1900:0|h[Item]|h", quality = 2, sellPrice = 50 }
+    local auction, tsm = 300, 200
+    w.env.Auctionator = { API = { v1 = { GetAuctionPriceByItemLink = function(addon, link)
+        equal(addon, "XPGoldTracker"); equal(link, w.items[id].link); return auction
+    end } } }
+    w.env.TSM_API = {
+        ToItemString = function() return "i:1900" end,
+        GetCustomPriceValue = function(source, item)
+            equal(source, "DBRegionMarketAvg"); equal(item, "i:1900"); return tsm
+        end,
+    }
+    equal(w.ns.API.GetItemDetails(id), 200)
+    auction = 20; equal(w.ns.API.GetItemDetails(id), 50)
+    auction = nil; equal(w.ns.API.GetItemDetails(id), 200)
+    tsm = 0; equal(w.ns.API.GetItemDetails(id), 50)
+    auction, tsm = 300, 200
+    w.items[id].quality = 0; equal(w.ns.API.GetItemDetails(id), 50)
+    w.items[id].quality, w.items[id].bindType = 2, 1
+    equal(w.ns.API.GetItemDetails(id), 50)
+    w.items[id].bindType = 4; equal(w.ns.API.GetItemDetails(id), 50)
+    w.items[id].bindType = 2
+    w.env.NUM_BAG_SLOTS = 0
+    w.env.C_Container = { GetContainerNumSlots = function() return 1 end,
+        GetContainerItemID = function() return id end }
+    w.env.ItemLocation = { CreateFromBagAndSlot = function(_, bag, slot) return { bag = bag, slot = slot } end }
+    w.env.C_Item.IsBound = function() return true end
+    equal(w.ns.API.GetItemDetails(id), 50)
+    w.env.C_Item.IsBound = function() return false end
+    equal(w.ns.API.GetItemDetails(id), 200)
+    w.secret = 300
+    equal(w.ns.API.GetItemDetails(id), 200)
+end)
+
+test("vendor reconciliation uses vendor proceeds when holdings use market value", function()
+    local w = Mock.New(nil, { installedAddons = { Auctionator = true } }):Load():Start()
+    local id, link = 1901, "|Hitem:1901:0|h[Ore]|h"
+    w.items[id] = { name = "Ore", link = link, quality = 2, sellPrice = 50 }
+    w.env.Auctionator = { API = { v1 = { GetAuctionPriceByItemLink = function() return 300 end } } }
+    w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF_MULTIPLE, link, 2))
+    equal(w.ns:GetSnapshot().sessionItemQualities[2], 600)
+    w.itemCounts[id] = 2; w:Fire("BAG_UPDATE_DELAYED"); w:Fire("MERCHANT_SHOW")
+    w.itemCounts[id] = 1; w.money = 1050
+    w:Fire("BAG_UPDATE_DELAYED"); w:Fire("PLAYER_MONEY"); w:Tick(0)
+    equal(w.ns:GetSnapshot().sessionItemQualities[2], 300)
+    equal(w.ns:GetSnapshot().sessionGoldTotal, 350)
+end)
+
+test("bag updates revalue newly looted bound items at vendor price", function()
+    local w = Mock.New(nil, { installedAddons = { Auctionator = true } }):Load():Start()
+    local id, link = 1902, "|Hitem:1902:0|h[Bound]|h"
+    w.items[id] = { name = "Bound", link = link, quality = 2, sellPrice = 40, bindType = 2 }
+    w.env.Auctionator = { API = { v1 = { GetAuctionPriceByItemLink = function() return 200 end } } }
+    local bagCount = 0
+    w.env.NUM_BAG_SLOTS = 0
+    w.env.C_Container = { GetContainerNumSlots = function() return bagCount end,
+        GetContainerItemID = function() return id end }
+    w.env.ItemLocation = { CreateFromBagAndSlot = function() return {} end }
+    w.env.C_Item.IsBound = function() return true end
+    w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF, link))
+    equal(w.ns:GetSnapshot().sessionItemQualities[2], 200)
+    bagCount = 1; w:Fire("BAG_UPDATE_DELAYED")
+    equal(w.ns:GetSnapshot().sessionItemQualities[2], 40)
+    equal(w.ns:GetSnapshot().sessionItemValue, 40)
+end)
+
+test("pricing checkboxes follow installation and preserve user selections", function()
+    local installed = { Auctionator = true }
+    local w = Mock.New(nil, { installedAddons = installed }):Load():Start()
+    local page = w.categories[3].panel
+    page:Show()
+    local auction, tsm = page.controls[3], page.controls[4]
+    equal(auction.enabled, true); equal(auction:GetChecked(), true)
+    equal(tsm.enabled, false); equal(tsm:GetChecked(), false)
+    auction:SetChecked(false); auction.scripts.OnClick(auction)
+    equal(w.env.XPGoldDB.settings.useAuctionator, false)
+    tsm:SetChecked(true); tsm.scripts.OnClick(tsm)
+    equal(w.env.XPGoldDB.settings.useTSM, true)
+    local saved = w.env.XPGoldDB
+    local removed = Mock.New(saved):Load():Start(true)
+    removed.categories[3].panel:Show()
+    equal(removed.categories[3].panel.controls[3].enabled, false)
+    equal(removed.categories[3].panel.controls[3]:GetChecked(), false)
+    local reinstalled = Mock.New(saved, {
+        installedAddons = { Auctionator = true, TradeSkillMaster = true },
+    }):Load():Start(true)
+    reinstalled.categories[3].panel:Show()
+    equal(reinstalled.categories[3].panel.controls[3]:GetChecked(), false)
+    equal(reinstalled.categories[3].panel.controls[4]:GetChecked(), true)
+end)
+
+test("pricing choices revalue holdings and never call disabled sources", function()
+    local w = Mock.New(nil, { installedAddons = { Auctionator = true, TradeSkillMaster = true } }):Load():Start()
+    local id, link = 1903, "|Hitem:1903:0|h[Ore]|h"
+    local auctionCalls, tsmCalls = 0, 0
+    w.items[id] = { name = "Ore", link = link, quality = 2, sellPrice = 50 }
+    w.env.Auctionator = { API = { v1 = { GetAuctionPriceByItemLink = function()
+        auctionCalls = auctionCalls + 1; return 300
+    end } } }
+    w.env.TSM_API = { ToItemString = function() return "i:1903" end,
+        GetCustomPriceValue = function() tsmCalls = tsmCalls + 1; return 200 end }
+    w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF_MULTIPLE, link, 2))
+    equal(w.ns:GetSnapshot().sessionItemValue, 400)
+    w.ns:SetSetting("useTSM", false)
+    equal(w.ns:GetSnapshot().sessionItemValue, 600)
+    local previousTSM = tsmCalls
+    equal(w.ns.API.GetItemDetails(id), 300)
+    equal(tsmCalls, previousTSM)
+    w.ns:SetSetting("useAuctionator", false)
+    equal(w.ns:GetSnapshot().sessionItemValue, 100)
+    local previousAuction = auctionCalls
+    equal(w.ns.API.GetItemDetails(id), 50)
+    equal(auctionCalls, previousAuction); equal(tsmCalls, previousTSM)
+    w.ns:SetSetting("useTSM", true)
+    equal(w.ns:GetSnapshot().sessionItemQualities[2], 400)
+    w.itemCounts[id] = 2; w:Fire("BAG_UPDATE_DELAYED"); w:Fire("MERCHANT_SHOW")
+    w.itemCounts[id] = 1; w.money = 1050
+    w:Fire("PLAYER_MONEY"); w:Fire("BAG_UPDATE_DELAYED"); w:Tick(0)
+    equal(w.ns:GetSnapshot().sessionItemValue, 200)
+    equal(w.ns:GetSnapshot().sessionGoldTotal, 250)
+end)
+
+test("TSM source dropdown selects and persists AuctionDB prices", function()
+    local options = { installedAddons = { Auctionator = true, TradeSkillMaster = true } }
+    local w = Mock.New(nil, options):Load():Start()
+    local id, link = 1906, "|Hitem:1906:0|h[Ore]|h"
+    local prices = { DBRegionMarketAvg = 200, DBMarket = 250 }
+    local lastSource
+    w.items[id] = { name = "Ore", link = link, quality = 2, sellPrice = 50 }
+    w.env.Auctionator = { API = { v1 = { GetAuctionPriceByItemLink = function() return 300 end } } }
+    w.env.TSM_API = { ToItemString = function() return "i:1906" end,
+        GetCustomPriceValue = function(source)
+            lastSource = source; return prices[source]
+        end }
+    w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF_MULTIPLE, link, 2))
+    equal(lastSource, "DBRegionMarketAvg")
+    equal(w.ns:GetSnapshot().sessionItemValue, 400)
+    local page = w.categories[3].panel
+    page:Show()
+    local dropdown = page.controls[5]
+    equal(dropdown:IsShown(), true)
+    equal(dropdown:GetText(), "DBRegionMarketAvg")
+    dropdown:GenerateMenu()
+    local sources = {
+        "DBRegionMarketAvg", "DBRegionSaleAvg", "DBRegionHistorical",
+        "DBMarket", "DBMinBuyout", "DBRecent", "DBHistorical",
+    }
+    equal(#dropdown.menu.entries, #sources)
+    local market
+    for index, entry in ipairs(dropdown.menu.entries) do
+        equal(entry.value, sources[index])
+        if entry.value == "DBMarket" then market = entry end
+    end
+    assert(market)
+    equal(market.isSelected(market.value), false)
+    market.selectValue(market.value)
+    equal(market.isSelected(market.value), true)
+    equal(dropdown:GetText(), "DBMarket")
+    equal(lastSource, "DBMarket")
+    equal(w.ns:GetSnapshot().sessionItemValue, 500)
+    prices.DBMarket = nil
+    equal(w.ns.API.GetItemDetails(id), 300)
+    w.env.Auctionator.API.v1.GetAuctionPriceByItemLink = function() return nil end
+    equal(w.ns.API.GetItemDetails(id), 50)
+    prices.DBMarket = 250
+    w.ns:SetSetting("useTSM", false)
+    equal(dropdown:IsShown(), false)
+    equal(w.env.XPGoldDB.settings.tsmPriceSource, "DBMarket")
+    w.ns:SetSetting("useTSM", true)
+    equal(dropdown:IsShown(), true)
+    equal(dropdown:GetText(), "DBMarket")
+    local reload = Mock.New(w.env.XPGoldDB, options):Load():Start(true)
+    reload.categories[3].panel:Show()
+    equal(reload.categories[3].panel.controls[5]:GetText(), "DBMarket")
+    reload.ns:SetSetting("tsmPriceSource", "invalid")
+    equal(reload.ns.Database.GetSetting("tsmPriceSource"), "DBRegionMarketAvg")
+    local invalid = Mock.New({ settings = { tsmPriceSource = "invalid" } }, options):Load():Start(true)
+    equal(invalid.ns.Database.GetSetting("tsmPriceSource"), "DBRegionMarketAvg")
+end)
+
+test("TSM source dropdown is hidden when TSM is missing", function()
+    local w = Mock.New():Load():Start()
+    w.categories[3].panel:Show()
+    equal(w.categories[3].panel.controls[5]:IsShown(), false)
+end)
+
+test("missing pricing addon revalues saved holdings after reload", function()
+    local w = Mock.New(nil, { installedAddons = { Auctionator = true } }):Load():Start()
+    local id, link = 1904, "|Hitem:1904:0|h[Ore]|h"
+    w.items[id] = { name = "Ore", link = link, quality = 2, sellPrice = 50 }
+    w.env.Auctionator = { API = { v1 = { GetAuctionPriceByItemLink = function() return 300 end } } }
+    w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF, link))
+    local reload = Mock.New(w.env.XPGoldDB):Load():Start(true)
+    equal(reload.ns:GetSnapshot().sessionItemValue, 50)
+    equal(reload.ns:GetSnapshot().sessionItemQualities[2], 50)
+    equal(reload.itemRequests[1], id)
+end)
+
+test("missing addon APIs are not used even if a stale global exists", function()
+    local w = Mock.New():Load():Start()
+    local id = 1905
+    local calls = 0
+    w.items[id] = { name = "Ore", link = "|Hitem:1905:0|h[Ore]|h", quality = 2, sellPrice = 50 }
+    w.env.Auctionator = { API = { v1 = { GetAuctionPriceByItemLink = function()
+        calls = calls + 1; return 300
+    end } } }
+    equal(w.ns.API.GetItemDetails(id), 50)
+    equal(calls, 0)
+end)
+
 test("disabled gold tracking never accumulates money", function()
     local w = Mock.New():Load():Start()
     w.ns.Database.SetSetting("enableGoldTracking", false)
@@ -62,7 +339,7 @@ test("SavedVariables are untouched until the matching ADDON_LOADED", function()
     w:Fire("ADDON_LOADED", "OtherAddon")
     equal(w.env.XPGoldDB, nil)
     w:Fire("ADDON_LOADED", "XPGoldTracker")
-    equal(w.env.XPGoldDB.schemaVersion, 5)
+    equal(w.env.XPGoldDB.schemaVersion, 6)
 end)
 
 test("gold income and expenses are independent and samples idempotent", function()
@@ -83,7 +360,8 @@ test("localized loot counts and vendor value contribute to combined totals", fun
     equal(w.env.XPGoldDB.totals.itemLootCount, 3)
     equal(w.env.XPGoldDB.session.itemValueCopper, 111)
     equal(w.ns:GetSnapshot().sessionGoldTotal, 111)
-    equal(w.ns.UI.windows.gold.qualityLabels[1]:GetText(), "|cffffffffCommon: 3|r")
+    equal(w.ns.UI.windows.gold.q1Label:GetText(), "|cffffffffCommon|r")
+    equal(w.ns.UI.windows.gold.q1Value:GetText(), w.ns.Utils.Currency(111))
     equal(w.ns.UI.windows.gold.sessionItemValueValue:GetText(), w.ns.Utils.Currency(111))
     equal(w.ns.UI.windows.gold.sessionTotalValue:GetText(), w.ns.Utils.Currency(111))
     equal(w.ns.UI.windows.gold.sessionCashLabel.point[1], "TOPLEFT")
@@ -110,24 +388,24 @@ test("uncached vendor price is loaded later for tracked remaining loot", functio
     equal(w.env.XPGoldDB.session.itemValueCopper, 50)
 end)
 
-test("loot qualities are counted and colored independently of item values", function()
+test("loot qualities display colored labels and remaining copper values", function()
     local w = Mock.New():Load():Start()
     for quality = 0, 7 do
         local id = 2000 + quality
         local link = "|Hitem:" .. id .. ":0|h[Item]|h"
         w.items[id] = { name = "Item", link = link, quality = quality, sellPrice = 2 }
         w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF_MULTIPLE, link, quality + 1))
-        equal(w.ns:GetSnapshot().sessionItemQualities[quality], quality + 1)
+        equal(w.ns:GetSnapshot().sessionItemQualities[quality], (quality + 1) * 2)
     end
     local frame = w.ns.UI.windows.gold
-    equal(frame.qualityLabels[0]:GetText(), "|cff9d9d9dPoor: 1|r")
-    equal(frame.qualityLabels[2]:GetText(), "|cff1eff00Uncommon: 3|r")
-    equal(frame.qualityLabels[3]:GetText(), "|cff0070ddRare: 4|r")
-    equal(frame.qualityLabels[4]:GetText(), "|cffa335eeEpic: 5|r")
-    equal(frame.qualityLabels.other:GetText(), "|cffe6cc80Other: 15|r")
+    equal(frame.q0Label:GetText(), "|cff9d9d9dPoor|r")
+    equal(frame.q2Label:GetText(), "|cff1eff00Uncommon|r")
+    equal(frame.q3Value:GetText(), w.ns.Utils.Currency(8))
+    equal(frame.q4Value:GetText(), w.ns.Utils.Currency(10))
+    equal(frame.q6Label, nil); equal(frame.qualityLabels, nil)
     equal(frame.sessionItemsValue, nil); equal(frame.totalItemsValue, nil)
-    equal(frame.qualityLabels[0].point[1], "TOPLEFT")
-    equal(frame.qualityLabels[1].point[1], "TOPRIGHT")
+    equal(frame.q0Label.point[1], "TOPLEFT")
+    equal(frame.q0Value.point[1], "TOPRIGHT")
     w.ns:SetSetting("goldFontSize", 20)
     equal(frame:GetHeight() >= 17 * 28 + 24, true)
 end)
@@ -136,14 +414,14 @@ test("uncached item quality moves from unknown to the right category", function(
     local w = Mock.New():Load():Start()
     local id, link = 2101, "|Hitem:2101:0|h[Uncached]|h"
     w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF_MULTIPLE, link, 3))
-    equal(w.ns:GetSnapshot().sessionItemQualities.unknown, 3)
+    equal(w.ns:GetSnapshot().sessionItemQualities.unknown, 0)
     w.items[id] = { name = "Uncached", link = link, quality = 3, sellPrice = 25 }
     w:Fire("ITEM_DATA_LOAD_RESULT", id, true)
     equal(w.ns:GetSnapshot().sessionItemQualities.unknown, 0)
-    equal(w.ns:GetSnapshot().sessionItemQualities[3], 3)
+    equal(w.ns:GetSnapshot().sessionItemQualities[3], 75)
     w:Fire("ITEM_DATA_LOAD_RESULT", id, true)
-    equal(w.ns:GetSnapshot().sessionItemQualities[3], 3)
-    equal(w.ns.UI.windows.gold.qualityLabels[3]:GetText(), "|cff0070ddRare: 3|r")
+    equal(w.ns:GetSnapshot().sessionItemQualities[3], 75)
+    equal(w.ns.UI.windows.gold.q3Value:GetText(), w.ns.Utils.Currency(75))
 end)
 
 test("pending qualities survive reload and are cleared by farm reset", function()
@@ -155,14 +433,14 @@ test("pending qualities survive reload and are cleared by farm reset", function(
     equal(reloaded.itemRequests[1], id)
     reloaded.items[id] = { name = "Pending", link = link, quality = 2, sellPrice = 10 }
     reloaded:Fire("ITEM_DATA_LOAD_RESULT", id, true)
-    equal(reloaded.ns:GetSnapshot().sessionItemQualities[2], 2)
+    equal(reloaded.ns:GetSnapshot().sessionItemQualities[2], 20)
     reloaded.ns:ResetGoldSession()
     equal(reloaded.ns:GetSnapshot().sessionItemQualities[2], 0)
     equal(reloaded.ns:GetSnapshot().sessionItemQualities.unknown, 0)
     equal(saved.totals.itemLootCount, 2)
 end)
 
-test("quality counts track loot rather than remaining holdings after sales", function()
+test("quality values decrease when tracked items are sold", function()
     local w = Mock.New():Load():Start()
     local id, link = 2103, "|Hitem:2103:0|h[Rare]|h"
     w.items[id] = { name = "Rare", link = link, quality = 3, sellPrice = 50 }
@@ -170,7 +448,7 @@ test("quality counts track loot rather than remaining holdings after sales", fun
     w.itemCounts[id] = 2; w:Fire("BAG_UPDATE_DELAYED"); w:Fire("MERCHANT_SHOW")
     w.itemCounts[id] = 1; w.money = 1050
     w:Fire("PLAYER_MONEY"); w:Fire("BAG_UPDATE_DELAYED"); w:Tick(0)
-    equal(w.ns:GetSnapshot().sessionItemQualities[3], 2)
+    equal(w.ns:GetSnapshot().sessionItemQualities[3], 50)
     equal(w.ns:GetSnapshot().sessionItemValue, 50)
 end)
 
@@ -180,7 +458,7 @@ test("quality can resolve after a sold item's holdings are gone", function()
     w.secret = 99
     w.items[id] = { name = "Later quality", link = link, quality = 99, sellPrice = 50 }
     w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF, link))
-    equal(w.ns:GetSnapshot().sessionItemQualities.unknown, 1)
+    equal(w.ns:GetSnapshot().sessionItemQualities.unknown, 50)
     equal(w.itemRequests[1], id)
     w.itemCounts[id] = 1; w:Fire("BAG_UPDATE_DELAYED"); w:Fire("MERCHANT_SHOW")
     w.itemCounts[id] = 0; w.money = 1050
@@ -189,7 +467,7 @@ test("quality can resolve after a sold item's holdings are gone", function()
     w.secret = nil; w.items[id].quality = 2
     w:Fire("ITEM_DATA_LOAD_RESULT", id, true)
     equal(w.ns:GetSnapshot().sessionItemQualities.unknown, 0)
-    equal(w.ns:GetSnapshot().sessionItemQualities[2], 1)
+    equal(w.ns:GetSnapshot().sessionItemQualities[2], 0)
 end)
 
 test("quality data already cached on reload resolves before display", function()
@@ -199,9 +477,9 @@ test("quality data already cached on reload resolves before display", function()
     local reloaded = Mock.New(w.env.XPGoldDB):Load()
     reloaded.items[id] = { name = "Cached", link = link, quality = 4, sellPrice = 25 }
     reloaded:Start(true)
-    equal(reloaded.ns:GetSnapshot().sessionItemQualities[4], 1)
+    equal(reloaded.ns:GetSnapshot().sessionItemQualities[4], 25)
     equal(reloaded.ns:GetSnapshot().sessionItemQualities.unknown, 0)
-    equal(reloaded.ns.UI.windows.gold.qualityLabels[4]:GetText(), "|cffa335eeEpic: 1|r")
+    equal(reloaded.ns.UI.windows.gold.q4Value:GetText(), reloaded.ns.Utils.Currency(25))
 end)
 
 test("vendor sale moves tracked item value to actual cash without double counting", function()
@@ -451,7 +729,7 @@ end
 test("schema v3 migration adds empty item totals without changing gold", function()
     local saved = populated(); saved.schemaVersion = 3
     Mock.New(saved):Load():Start(true)
-    equal(saved.schemaVersion, 5)
+    equal(saved.schemaVersion, 6)
     equal(saved.session.moneyCopper, 500); equal(saved.totals.moneyCopper, 6000)
     equal(saved.session.itemLootCount, 0); equal(saved.totals.itemValueCopper, 0)
     equal(type(saved.session.itemHoldings), "table")
@@ -461,11 +739,23 @@ test("schema v4 migration preserves historical loot as unknown", function()
     local saved = populated(); saved.schemaVersion = 4
     saved.session.itemLootCount, saved.totals.itemLootCount = 7, 40
     local w = Mock.New(saved):Load():Start(true)
-    equal(saved.schemaVersion, 5)
+    equal(saved.schemaVersion, 6)
     equal(saved.session.itemQualityCounts.unknown, 7)
     equal(saved.session.itemQualityCounts[2], 0)
     equal(saved.totals.itemLootCount, 40)
-    equal(w.ns.UI.windows.gold.qualityLabels.unknown:GetText(), "|cffb0b0b0Unknown: 7|r")
+    equal(w.ns.UI.windows.gold.qualityLabels, nil)
+end)
+
+test("schema v5 migration preserves counts and resolves saved holding values", function()
+    local saved = populated(); saved.schemaVersion = 5
+    saved.session.itemHoldings = { [2300] = { count = 2, unitPrice = 20, priceKnown = true } }
+    saved.totals.itemHoldings = { [2300] = { count = 2, unitPrice = 20, priceKnown = true } }
+    saved.session.itemQualityCounts = { [2] = 2 }
+    local w = Mock.New(saved):Load()
+    w.items[2300] = { name = "Old", link = "|Hitem:2300:0|h[Old]|h", quality = 2, sellPrice = 20 }
+    w:Start(true)
+    equal(saved.session.itemQualityCounts[2], 2)
+    equal(w.ns:GetSnapshot().sessionItemQualities[2], 40)
 end)
 
 test("reload preserves session, settings, positions and retired kills", function()
@@ -537,7 +827,7 @@ test("versionless and partially corrupt supported data are normalized", function
         "bad"
     }
     local w = Mock.New(saved):Load():Start(true)
-    equal(saved.schemaVersion, 5); equal(saved.totals.xp, 125)
+    equal(saved.schemaVersion, 6); equal(saved.totals.xp, 125)
     equal(saved.settings.enableGoldTracking, true)
     equal(saved.settings.xpFontSize, 20); equal(saved.settings.xpFrameWidth, 300)
     equal(w.env.XPGoldDB.session.moneyCopper, 0)
@@ -569,6 +859,16 @@ test("failed money event uses fallback without counting twice", function()
     local w = Mock.New(nil, { failEvent = "PLAYER_MONEY" }):Load():Start()
     w.money = 1200; w:Tick(1); w:Tick(1)
     equal(w.env.XPGoldDB.session.moneyCopper, 200)
+end)
+
+test("fallback polling starts and stops with its module", function()
+    local w = Mock.New(nil, { failEvent = "PLAYER_MONEY" }):Load():Start()
+    w.ns:SetSetting("enableGoldTracking", false)
+    w.money = 1200; w:Tick(2)
+    equal(w.env.XPGoldDB.session.moneyCopper, 0)
+    w.ns:SetSetting("enableGoldTracking", true)
+    w.money = 1250; w:Tick(1)
+    equal(w.env.XPGoldDB.session.moneyCopper, 50)
 end)
 
 test("played time is unavailable until a valid answer and then advances", function()
@@ -732,11 +1032,11 @@ test("settings register three pages with controls built only on show", function(
     for _, category in ipairs(w.categories) do equal(category.panel.controls, nil) end
     w.ns.UI:OpenOptions()
     equal(w.openedCategory, 1)
-    equal(#w.categories[1].panel.controls, 6)
+    equal(#w.categories[1].panel.controls, 4)
     for index = 2, 3 do
         local page = w.categories[index].panel
         page:Show()
-        equal(#page.controls, 4)
+        equal(#page.controls, index == 2 and 6 or 9)
     end
 end)
 
@@ -758,17 +1058,30 @@ test("sliders clamp values and do not write when merely synchronized", function(
     local count = 0
     w.ns:RegisterCallback("SETTINGS_CHANGED", function() count = count + 1 end)
     page:Show(); equal(count, 0)
-    local width = page.controls[1]
+    local width = page.controls[3]
     width:SetValue(480)
     equal(w.env.XPGoldDB.settings.xpFrameWidth, 480)
     equal(count, 1)
     width.sync(); equal(count, 1)
 end)
 
+test("module settings disable and re-enable their sliders", function()
+    local w = Mock.New():Load():Start()
+    local page = w.categories[2].panel
+    page:Show()
+    equal(page.controls[3].enabled, true)
+    w.ns:SetSetting("enableXPTracking", false)
+    equal(page.controls[1]:GetChecked(), false)
+    equal(page.controls[3].enabled, false)
+    equal(page.controls[3].alpha, 0.4)
+    w.ns:SetSetting("enableXPTracking", true)
+    equal(page.controls[3].enabled, true)
+end)
+
 test("checkboxes synchronize after slash-command changes", function()
     local w = Mock.New():Load():Start()
-    w.ns.UI:OpenOptions()
-    local showXP = w.categories[1].panel.controls[3]
+    w.categories[2].panel:Show()
+    local showXP = w.categories[2].panel.controls[2]
     equal(showXP:GetChecked(), true)
     w.ns.Commands.Route("xp")
     equal(showXP:GetChecked(), false)
@@ -818,6 +1131,8 @@ test("goldframe context menu resets the farm session and opens settings", functi
     local itemID, link = 1005, "|Hitem:1005:0|h[Menu ore]|h"
     w.items[itemID] = { name = "Menu ore", link = link, sellPrice = 80 }
     w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF, link))
+    equal(gold.totalItemValueLabel, nil)
+    equal(gold.totalTotalValue:GetText(), w.ns.Utils.Currency(80))
     gold.scripts.OnMouseUp(gold, "RightButton")
     equal(#w.contextMenu.buttons, 2)
     equal(w.contextMenu.buttons[1].text, w.ns.L.RESET_GOLD)
@@ -829,6 +1144,68 @@ test("goldframe context menu resets the farm session and opens settings", functi
     gold.scripts.OnMouseUp(gold, "RightButton")
     w.contextMenu.buttons[2].callback()
     equal(w.openedCategory, 1)
+end)
+
+test("goldframe context menu controls and persists individual rows", function()
+    local w = Mock.New(nil, { locale = "deDE" }):Load():Start()
+    local gold = w.ns.UI.windows.gold
+    gold.scripts.OnMouseUp(gold, "RightButton")
+    local menu, choices = w.contextMenu, {}
+    equal(#menu.checkboxes, 16)
+    for index, name in ipairs(w.ns.Constants.GoldDisplayRows) do
+        local entry = menu.checkboxes[index]
+        equal(entry.value, "goldRow_" .. name)
+        equal(entry.isSelected(entry.value), true)
+        choices[name] = entry
+    end
+    local titles = {}
+    for _, entry in ipairs(menu.entries) do
+        if entry.kind == "title" then titles[#titles + 1] = entry.text end
+    end
+    equal(#titles, 3)
+    equal(titles[1], w.ns.L.GOLD_SESSION_HEADER)
+    equal(titles[2], w.ns.L.LOOT_QUALITY_HEADER)
+    equal(titles[3], w.ns.L.GOLD_LIFETIME_HEADER)
+    equal(choices.q2.text, gold.q2Label:GetText())
+    local initialHeight = gold:GetHeight()
+    for quality = 0, 5 do
+        local entry = choices["q" .. quality]
+        entry.onSelect(entry.value)
+        equal(entry.isSelected(entry.value), false)
+        equal(gold["q" .. quality .. "Label"]:IsShown(), false)
+        equal(gold["q" .. quality .. "Value"]:IsShown(), false)
+    end
+    equal(gold.lootHeaderLabel:IsShown(), false)
+    equal(gold.dividers.lootHeader:IsShown(), false)
+    equal(gold:GetHeight(), initialHeight - 7 * (w.ns.Database.GetSetting("goldFontSize") + 8))
+    choices.character.onSelect(choices.character.value)
+    equal(gold.characterValue:IsShown(), false)
+    equal(select(3, gold.farmDurationLabel:GetPoint()), -10)
+    w.money = 1100; w:Fire("PLAYER_MONEY")
+    equal(w.env.XPGoldDB.session.moneyCopper, 100)
+    local reload = Mock.New(w.env.XPGoldDB, { locale = "deDE" }):Load():Start(true)
+    local restored = reload.ns.UI.windows.gold
+    equal(restored.characterLabel:IsShown(), false)
+    equal(restored.lootHeaderLabel:IsShown(), false)
+    equal(restored.q2Value:IsShown(), false)
+    restored.scripts.OnMouseUp(restored, "RightButton")
+    for _, entry in ipairs(reload.contextMenu.checkboxes) do
+        if entry.value == "goldRow_q2" then
+            equal(entry.isSelected(entry.value), false)
+            entry.onSelect(entry.value)
+        end
+    end
+    equal(restored.q2Label:IsShown(), true)
+    equal(restored.lootHeaderLabel:IsShown(), true)
+    equal(restored.dividers.lootHeader:IsShown(), true)
+    equal(restored.q1Label:IsShown(), false)
+    for _, entry in ipairs(reload.contextMenu.checkboxes) do
+        if entry.isSelected(entry.value) then entry.onSelect(entry.value) end
+    end
+    equal(restored:IsShown(), true)
+    equal(restored:GetHeight(), reload.ns.Database.GetSetting("goldFrameHeight"))
+    restored.scripts.OnMouseUp(restored, "RightButton")
+    equal(#reload.contextMenu.checkboxes, 16)
 end)
 
 test("all legacy slash aliases share the central router", function()
@@ -889,6 +1266,7 @@ test("XP progress stays current while session XP tracking is disabled", function
     local w = Mock.New():Load():Start()
     w.ns:SetSetting("enableXPTracking", false)
     w.xp = 950; w:Fire("PLAYER_XP_UPDATE", "player")
+    w:Tick(1)
     equal(w.env.XPGoldDB.session.xp, 0)
     equal(w.ns.UI.windows.xp.bar:GetValue(), 0.95)
 end)

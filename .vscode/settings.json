@@ -77,7 +77,8 @@
         "COMBATLOG_XPGAIN_EXHAUSTION4_RAID",
         "COMBATLOG_XPGAIN_EXHAUSTION5",
         "COMBATLOG_XPGAIN_EXHAUSTION5_GROUP",
-        "COMBATLOG_XPGAIN_EXHAUSTION5_RAID"
+        "COMBATLOG_XPGAIN_EXHAUSTION5_RAID",
+        "NUM_BAG_SLOTS"
     ],
     "chat.tools.terminal.autoApprove": {
         "Get-Command": true,

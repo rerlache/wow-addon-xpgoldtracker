@@ -5,6 +5,15 @@ local totalBase, levelBase, receivedAt, levelReceivedAt
 local pending, pendingLevel, generation = false, nil, 0
 local requestCrossedLevel = false
 
+function PlayedTime.TrackingElapsed(kind, now)
+    local db = ns.Database
+    local start = db.GetData("session", kind == "xp" and "startedAt" or "goldStartedAt")
+    local paused = db.GetData("session", kind .. "PausedSeconds") or 0
+    local pausedAt = db.GetData("session", kind .. "PausedAt")
+    if pausedAt then paused = paused + math.max(0, now - pausedAt) end
+    return math.max(0, now - start - paused)
+end
+
 function PlayedTime.Request()
     if pending then return end
     pending = true

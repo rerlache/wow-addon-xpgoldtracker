@@ -21,15 +21,15 @@ Forever uses a modern Retail/Midnight-based engine, not Classic Era. This addon 
 ## Features
 
 - Separate draggable XP and gold windows, created only when needed.
-- XP progress with a rested-bonus overlay and exact bonus amount, session duration, remaining XP, estimated time, and approximate mob kills to the next level.
-- Gold cash income and expenses, loot item counts, and vendor-sell-value estimates for unsold tracked loot, with session and lifetime totals.
-- GoldFrame with separate farm and lifetime sections, colored loot-quality counts, and a right-click reset/settings menu.
+- XP progress with hourly rate, rested-bonus overlay, session duration, remaining XP, estimated time, and approximate mob kills to the next level.
+- Gold cash income and expenses, hourly rate, and vendor or optional Auctionator/TradeSkillMaster estimates for unsold tracked loot, with session and lifetime totals.
+- GoldFrame with separate farm and lifetime sections, colored loot-quality values, and a right-click menu to select individual rows, reset the session, or open settings.
 - Total played time and time at the current level when supplied by the client.
 - Blizzard **Options → AddOns** integration with General, XP, and Gold pages.
 - Draggable minimap button outside the rim: left-click toggles both windows; right-click toggles settings.
 - Per-character settings, counters, positions, and English/German localization.
 
-Lifetime XP is retained in saved data. Gold/hour, historical logs, and additional lifetime XP views are not implemented. Existing saved kill counters are retained but are not used in the mob estimate.
+Lifetime XP is retained in saved data. Historical logs and additional lifetime XP views are not implemented. Existing saved kill counters are retained but are not used in the mob estimate.
 
 ## Screenshots
 
@@ -105,9 +105,13 @@ Completely restart the client after updating the manifest or file layout. For Lu
 | Zone change | Kept | Kept | Kept |
 | **New farm session** / `/xgt reset` | Kept | Reset cash, item loot count/value, expenses, and start time | Kept |
 
-Session duration uses wall-clock time, including loading/reload time. Turning tracking off excludes gains during the disabled interval; enabling it does not backfill them. Resetting the farm session first settles any outstanding gold sample into lifetime totals. Item values use the client-provided vendor sell price; vendor sales shift matched tracked item value into actual cash so the combined total does not count the same value twice.
+Session duration uses wall-clock time, including loading/reload time. Each hourly rate excludes time and gains while its tracking module is disabled; enabling it does not backfill them. Resetting the farm session first settles any outstanding gold sample into lifetime totals. Poor, bound, bind-on-pickup and quest items use vendor prices. Other items use the lower available Auctionator or TradeSkillMaster regional market price, never below vendor value. Vendor sales replace the tracked estimate with actual cash.
 
-Loot-quality counts describe items looted during the current farm session, including items subsequently sold. They survive `/reload` and reset with the farm session. Quality information from earlier addon versions cannot be reconstructed, so previously counted items remain under **Unknown**. Newly looted items move from **Unknown** to their quality when the client supplies their item data; additional supported quality levels are grouped under **Other**.
+The Gold settings page lets you enable each pricing addon independently. An installed addon is enabled by default; a missing addon has a disabled checkbox. When TSM is enabled, its AuctionDB price source can be selected; the default is `DBRegionMarketAvg`. Your selections are retained if an addon is removed and later reinstalled. A pricing API and data for the selected source must be available to supply estimates. Changing these settings revalues tracked holdings when item data is available.
+
+Loot-quality values describe remaining tracked items from the current farm session, not historical loot counts. They survive `/reload` and reset with the farm session. Older holdings are categorized when item data becomes available; unknown and quality 6 or higher values remain in the total but are not displayed as separate rows.
+
+Right-click the GoldFrame to show or hide individual rows, including each quality. Empty section headings are hidden automatically; tracking continues unchanged. These per-character display choices survive reloads and logins. The configured window height remains the minimum height even when rows are hidden.
 
 ## Commands
 
@@ -128,7 +132,7 @@ Background transparency is separate from text visibility: **100% means a fully t
 ## Limitations
 
 - The mob count is an estimate based on up to the last 10 recognized mob-kill XP messages; it can be unavailable or incomplete.
-- Loot values use vendor prices, not market prices. Items used, transferred, or sold outside a merchant are not reconciled.
+- Item prices are estimates; optional market data may be unavailable or stale. Holdings aggregate by item ID, so bound and unbound copies of the same item share a conservative valuation. Items used, transferred, or sold outside a merchant are not reconciled.
 - Blizzard options cannot be opened during combat. Played time is unavailable until the client supplies it.
 
 See the [contributing guide](https://github.com/rerlache/wow-addon-xpgoldtracker/blob/main/CONTRIBUTING.md) for technical limitations, development, and verification details.

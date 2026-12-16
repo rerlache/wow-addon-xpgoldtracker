@@ -23,6 +23,11 @@ function Utils.Setting(key, value)
         if type(value) == "boolean" then return value end
         return rule.default
     end
+    if type(rule.default) == "string" then
+        if type(issecretvalue) == "function" and issecretvalue(value) then return rule.default end
+        for _, allowed in ipairs(rule.values) do if value == allowed then return allowed end end
+        return rule.default
+    end
     local number = Utils.Number(value) or rule.default
     number = math.max(rule.min, math.min(rule.max, number))
     if rule.step then number = math.floor(number / rule.step + 0.5) * rule.step end

@@ -4,9 +4,10 @@
 ## Notes: Track experience, gold income, expenses, and looted item value.
 ## Notes-deDE: Erfasst Erfahrung, Goldeinnahmen, Ausgaben und Itemwerte.
 ## Author: rerlache
-## Version: 1.0.0
+## Version: 1.1.0
 ## X-Curse-Project-ID: 1877072
 ## SavedVariablesPerCharacter: XPGoldDB
+## OptionalDeps: Auctionator, TradeSkillMaster
 ## X-Forever-Core: v1.18.4
 
 Locales\enUS.lua
@@ -16,7 +17,8 @@ Core\Utils.lua
 Core\Init.lua
 Core\Compatibility.lua
 Core\Database.lua
-Core\Tracking.lua
+Core\XPTracking.lua
+Core\GoldTracking.lua
 Core\PlayedTime.lua
 Core\Events.lua
 Core\SlashCommands.lua

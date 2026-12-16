@@ -24,6 +24,7 @@ function Mock.New(saved, options)
         itemCounts = {},
         items = {},
         itemRequests = {},
+        installedAddons = options.installedAddons or {},
     }
     Mock.Worlds[#Mock.Worlds + 1] = world
     -- Dynamic, isolated globals, not Blizzard's annotated _G table.
@@ -49,9 +50,13 @@ function Mock.New(saved, options)
         GetItemInfo = function(itemID)
             local item = world.items[itemID]
             if not item then return nil end
-            return item.name, item.link, item.quality or 1, 1, 1, "Trade Goods", "", 20, "", "", item.sellPrice
+            return item.name, item.link, item.quality or 1, 1, 1, "Trade Goods", "", 20, "", "",
+                item.sellPrice, nil, nil, item.bindType
         end,
         RequestLoadItemDataByID = function(itemID) world.itemRequests[#world.itemRequests + 1] = itemID end,
+    }
+    env.C_AddOns = {
+        GetAddOnInfo = function(name) return world.installedAddons[name] and name or nil end,
     }
     env.LOOT_ITEM_SELF = "You receive loot: %s."
     env.LOOT_ITEM_SELF_MULTIPLE = "You receive loot: %sx%d."
@@ -68,7 +73,7 @@ function Mock.New(saved, options)
     end
     env.InCombatLockdown = function() return world.combat end
     env.GetCursorPosition = function() return 104, 0 end
-    env.issecretvalue = function(value) return value == world.secret end
+    env.issecretvalue = function(value) return world.secret ~= nil and value == world.secret end
     env.print = function(...) world.messages[#world.messages + 1] = table.concat({ ... }, " ") end
     env.DEFAULT_CHAT_FRAME = { AddMessage = function(_, text) world.messages[#world.messages + 1] = text end }
     env.geterrorhandler = function()
@@ -128,6 +133,9 @@ function Mock.New(saved, options)
     function methods:SetJustifyH(justify) self.justify = justify end
 
     function methods:GetText() return self.text end
+    function methods:GetUnboundedStringWidth()
+        return #(self.text or "") * (self.font and self.font[2] or 12) * 0.6
+    end
 
     function methods:SetChecked(value) self.checked = value end
 
@@ -168,6 +176,20 @@ function Mock.New(saved, options)
     function methods:GetRegions() return unpack(self.regions) end
 
     function methods:SetAlpha(alpha) self.alpha = alpha end
+    function methods:Enable() self.enabled = true end
+    function methods:Disable() self.enabled = false end
+    function methods:SetupMenu(generator) self.menuGenerator = generator end
+    function methods:OverrideText(text) self.text = text end
+    function methods:GenerateMenu()
+        local menu = { entries = {} }
+        function menu:CreateRadio(text, isSelected, selectValue, value)
+            self.entries[#self.entries + 1] = {
+                text = text, isSelected = isSelected, selectValue = selectValue, value = value,
+            }
+        end
+        self.menuGenerator(self, menu)
+        self.menu = menu
+    end
 
     local function noop() end
     for _, name in ipairs({
@@ -211,9 +233,22 @@ function Mock.New(saved, options)
     env.HideUIPanel = function(panel) panel:Hide() end
     env.MenuUtil = {}
     function env.MenuUtil.CreateContextMenu(owner, generator)
-        local menu = { buttons = {}, owner = owner }
+        local menu = { buttons = {}, checkboxes = {}, entries = {}, owner = owner }
         function menu:CreateButton(text, callback)
-            self.buttons[#self.buttons + 1] = { text = text, callback = callback }
+            local entry = { kind = "button", text = text, callback = callback }
+            self.buttons[#self.buttons + 1] = entry
+            self.entries[#self.entries + 1] = entry
+        end
+        function menu:CreateCheckbox(text, isSelected, onSelect, value)
+            local entry = { kind = "checkbox", text = text, isSelected = isSelected, onSelect = onSelect, value = value }
+            self.checkboxes[#self.checkboxes + 1] = entry
+            self.entries[#self.entries + 1] = entry
+        end
+        function menu:CreateTitle(text)
+            self.entries[#self.entries + 1] = { kind = "title", text = text }
+        end
+        function menu:CreateDivider()
+            self.entries[#self.entries + 1] = { kind = "divider" }
         end
 
         generator(owner, menu)
