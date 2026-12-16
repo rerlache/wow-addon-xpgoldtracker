@@ -258,7 +258,7 @@ function Mock.New(saved, options)
         end
         function menu:CreateCheckbox(text, isSelected, onSelect, value)
             local entry = { kind = "checkbox", text = text, isSelected = isSelected, onSelect = onSelect, value = value }
-            function entry:SetEnabled(enabled) self.enabled = enabled end
+            function entry.SetEnabled(entrySelf, enabled) entrySelf.enabled = enabled end
             self.checkboxes[#self.checkboxes + 1] = entry
             self.entries[#self.entries + 1] = entry
             return entry
