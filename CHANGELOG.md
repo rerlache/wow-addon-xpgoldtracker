@@ -8,9 +8,17 @@
 - Show remaining item value by quality and migrate existing SavedVariables without discarding historical counts.
 - Group module settings and add tracking and visibility controls to each module's settings page.
 - Add independent Auctionator and TradeSkillMaster pricing controls to Gold settings.
-- Allow choosing the TSM AuctionDB price source.
+- Select multiple Auctionator and TSM price sources per quality in the GoldFrame menu, with the vendor price always active.
+- Show the remaining item count alongside each loot-quality value.
+- Move the session clock into the farm section and make the Items quality breakdown collapsible.
 - Let players show or hide individual GoldFrame rows using its grouped context menu.
-- Remove the separate lifetime items-held row; its value remains included in the lifetime total.
+- Expose the GoldFrame display and item-price menus in Gold settings.
+- Add localized tooltips for settings controls and labels.
+- Add independent WoW font choices for the XP and Gold frames.
+- Group the GoldFrame menu and allow pausing the farm session without stopping lifetime tracking.
+- Remove the lifetime items-held row and calculate the lifetime total as cash income minus expenses.
+- Open a standalone settings window from addon shortcuts to avoid returning to the game menu on close.
+- Subtract expenses from the farm-session total and hourly rate, displaying negative values when applicable.
 
 ## 1.0.0 (2026-12-15)
 

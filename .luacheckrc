@@ -12,7 +12,7 @@ globals = {
 read_globals = {
     "CreateFrame", "UIParent", "Minimap", "GameTooltip", "DEFAULT_CHAT_FRAME",
     "C_Timer", "C_Item", "C_AddOns", "C_Container", "ItemLocation", "NUM_BAG_SLOTS", "Auctionator", "TSM_API",
-    "Settings", "SettingsPanel", "HideUIPanel", "MenuUtil",
+    "Settings", "MenuUtil", "RegisterGameMenuEscHandler", "GameMenuEscPriority",
     "GetLocale", "GetMoney", "GetXPExhaustion", "UnitXP", "UnitXPMax", "UnitLevel",
     "UnitName", "GetMaxPlayerLevel", "RequestTimePlayed", "InCombatLockdown",
     "GetCursorPosition", "issecretvalue", "geterrorhandler", "time",

@@ -49,7 +49,33 @@ local migrations = {
         session.xpPausedSeconds = 0
         session.goldPausedSeconds = 0
     end,
+    [7] = function(data)
+        local settings = section(data, "settings")
+        local previousSource = U.Setting("tsmPriceSource", settings.tsmPriceSource)
+        for quality = 0, 7 do
+            for _, source in ipairs(C.TSMPriceSources) do
+                local key = "goldPrice_q" .. quality .. "_" .. source
+                if settings[key] == nil then settings[key] = source == previousSource end
+            end
+        end
+    end,
+    [8] = function(data)
+        local session = section(data, "session")
+        if session.goldSessionStopped == nil then session.goldSessionStopped = false end
+    end,
 }
+
+local function updatePause(session, kind, running, now)
+    local pausedAt = session[kind .. "PausedAt"]
+    if running then
+        if pausedAt then
+            session[kind .. "PausedSeconds"] = session[kind .. "PausedSeconds"] + math.max(0, now - pausedAt)
+        end
+        session[kind .. "PausedAt"] = nil
+    elseif not pausedAt then
+        session[kind .. "PausedAt"] = now
+    end
+end
 
 local function normalizeQualities(session)
     local counts = type(session.itemQualityCounts) == "table" and session.itemQualityCounts or
@@ -111,13 +137,14 @@ end
 local function setItemValue(values)
     local holdings, value = normalizeHoldings(values.itemHoldings)
     values.itemHoldings, values.itemValueCopper = holdings, value
-    local qualities = { unknown = 0 }
-    for quality = 0, 7 do qualities[quality] = 0 end
+    local qualities, counts = { unknown = 0 }, { unknown = 0 }
+    for quality = 0, 7 do qualities[quality], counts[quality] = 0, 0 end
     for _, item in pairs(holdings) do
         local key = item.quality or "unknown"
         qualities[key] = math.min(9007199254740991, qualities[key] + item.count * item.unitPrice)
+        counts[key] = math.min(9007199254740991, counts[key] + item.count)
     end
-    values.itemQualityValues = qualities
+    values.itemQualityValues, values.itemHeldQualityCounts = qualities, counts
 end
 
 local function addHoldings(values, itemID, quantity, unitPrice, quality, vendorPrice)
@@ -188,19 +215,16 @@ function Database.Initialize()
     if data.session.startedAt == 0 or data.session.startedAt > time() then data.session.startedAt = time() end
     if data.session.goldStartedAt == 0 or data.session.goldStartedAt > time() then data.session.goldStartedAt = time() end
     data.session.xpIncomplete = data.session.xpIncomplete == true
+    data.session.goldSessionStopped = data.session.goldSessionStopped == true
     for key in pairs(C.Settings) do data.settings[key] = U.Setting(key, data.settings[key]) end
     for _, kind in ipairs({ "xp", "gold" }) do
         local session = data.session
         session[kind .. "PausedSeconds"] = U.NonNegative(session[kind .. "PausedSeconds"], 0)
         local pausedAt = U.NonNegative(session[kind .. "PausedAt"])
-        if not data.settings[kind == "xp" and "enableXPTracking" or "enableGoldTracking"] then
-            session[kind .. "PausedAt"] = pausedAt and math.min(pausedAt, time()) or time()
-        else
-            if pausedAt then
-                session[kind .. "PausedSeconds"] = session[kind .. "PausedSeconds"] + math.max(0, time() - pausedAt)
-            end
-            session[kind .. "PausedAt"] = nil
-        end
+        session[kind .. "PausedAt"] = pausedAt and math.min(pausedAt, time()) or nil
+        local running = data.settings[kind == "xp" and "enableXPTracking" or "enableGoldTracking"]
+        if kind == "gold" and session.goldSessionStopped then running = false end
+        updatePause(session, kind, running, time())
     end
     for name, position in pairs(data.framePositions) do data.framePositions[name] = validPosition(position) end
     data.schemaVersion = C.SchemaVersion
@@ -218,19 +242,22 @@ function Database.SetSetting(key, value)
     if db.settings[key] == value then return false end
     local kind = key == "enableXPTracking" and "xp" or key == "enableGoldTracking" and "gold"
     if kind then
-        local session, now = db.session, time()
-        if value then
-            local pausedAt = session[kind .. "PausedAt"]
-            if pausedAt then
-                session[kind .. "PausedSeconds"] = session[kind .. "PausedSeconds"] + math.max(0, now - pausedAt)
-            end
-            session[kind .. "PausedAt"] = nil
-        else
-            session[kind .. "PausedAt"] = now
-        end
+        local running = value and (kind ~= "gold" or not db.session.goldSessionStopped)
+        updatePause(db.session, kind, running, time())
     end
     db.settings[key] = value
     ns:FireCallback("SETTINGS_CHANGED", key, value)
+    return true
+end
+
+function Database.IsGoldSessionRunning()
+    return ready and not db.session.goldSessionStopped
+end
+
+function Database.SetGoldSessionRunning(running)
+    if not ready or type(running) ~= "boolean" or running == (not db.session.goldSessionStopped) then return false end
+    db.session.goldSessionStopped = not running
+    updatePause(db.session, "gold", running and db.settings.enableGoldTracking, time())
     return true
 end
 
@@ -262,21 +289,27 @@ function Database.AddItemLoot(itemID, quantity, unitPrice, quality, vendorPrice)
     quality = U.NonNegative(quality)
     if quality and quality > 7 then quality = nil end
     if quality then Database.ResolveItemQuality(itemID, quality) end
-    local canTrack = canTrackItemType(db.totals, itemID) and canTrackItemType(db.session, itemID)
+    local sessionRunning = Database.IsGoldSessionRunning()
+    local canTrack = canTrackItemType(db.totals, itemID)
+        and (not sessionRunning or canTrackItemType(db.session, itemID))
     for _, name in ipairs({ "session", "totals" }) do
-        local values = db[name]
-        values.itemLootCount = U.NonNegative(values.itemLootCount + quantity, values.itemLootCount)
-        if canTrack then addHoldings(values, itemID, quantity, unitPrice, quality, vendorPrice) end
+        if name == "totals" or sessionRunning then
+            local values = db[name]
+            values.itemLootCount = U.NonNegative(values.itemLootCount + quantity, values.itemLootCount)
+            if canTrack then addHoldings(values, itemID, quantity, unitPrice, quality, vendorPrice) end
+        end
     end
-    local session, key = db.session, quality or "unknown"
-    session.itemQualityCounts[key] = U.NonNegative(session.itemQualityCounts[key] + quantity,
-        session.itemQualityCounts[key])
-    if not quality then
-        local pending = session.itemQualityPending
-        local size = 0
-        for _ in pairs(pending) do size = size + 1 end
-        if pending[itemID] or size < C.MaxTrackedItemTypes then
-            pending[itemID] = U.NonNegative((pending[itemID] or 0) + quantity, pending[itemID] or 0)
+    if sessionRunning then
+        local session, key = db.session, quality or "unknown"
+        session.itemQualityCounts[key] = U.NonNegative(session.itemQualityCounts[key] + quantity,
+            session.itemQualityCounts[key])
+        if not quality then
+            local pending = session.itemQualityPending
+            local size = 0
+            for _ in pairs(pending) do size = size + 1 end
+            if pending[itemID] or size < C.MaxTrackedItemTypes then
+                pending[itemID] = U.NonNegative((pending[itemID] or 0) + quantity, pending[itemID] or 0)
+            end
         end
     end
     if not canTrack then ns:WarnOnce("ITEM_TRACKING_LIMIT") end
@@ -377,6 +410,7 @@ end
 function Database.ResetSession()
     if not ready then return end
     local session = db.session
+    session.goldSessionStopped = false
     session.startedAt, session.goldStartedAt = time(), time()
     session.xpPausedSeconds, session.goldPausedSeconds = 0, 0
     session.xpPausedAt = not db.settings.enableXPTracking and time() or nil
@@ -393,7 +427,7 @@ function Database.ResetGoldSession()
     if not ready then return end
     db.session.moneyCopper, db.session.moneySpentCopper, db.session.goldStartedAt = 0, 0, time()
     db.session.goldPausedSeconds = 0
-    db.session.goldPausedAt = not db.settings.enableGoldTracking and time() or nil
+    db.session.goldPausedAt = (not db.settings.enableGoldTracking or db.session.goldSessionStopped) and time() or nil
     db.session.itemLootCount, db.session.itemValueCopper, db.session.itemHoldings = 0, 0, {}
     setItemValue(db.session)
     db.session.itemQualityCounts, db.session.itemQualityPending = {}, {}

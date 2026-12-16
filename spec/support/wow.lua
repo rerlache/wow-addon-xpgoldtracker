@@ -72,6 +72,15 @@ function Mock.New(saved, options)
         env.COMBATLOG_XPGAIN_EXHAUSTION1 = "%s dies, you gain %d experience. (%s exp %s bonus)"
     end
     env.InCombatLockdown = function() return world.combat end
+    env.GameMenuEscPriority = { AddOn = 8 }
+    env.RegisterGameMenuEscHandler = function(priority, handler)
+        assert(priority == env.GameMenuEscPriority.AddOn)
+        world.escapeHandler = handler
+    end
+    function world:PressEscape()
+        if self.escapeHandler and self.escapeHandler() then return end
+        self.gameMenuShown = true
+    end
     env.GetCursorPosition = function() return 104, 0 end
     env.issecretvalue = function(value) return world.secret ~= nil and value == world.secret end
     env.print = function(...) world.messages[#world.messages + 1] = table.concat({ ... }, " ") end
@@ -169,7 +178,10 @@ function Mock.New(saved, options)
 
     function methods:SetShown(value) if value then self:Show() else self:Hide() end end
 
-    function methods:SetFont(path, size, flags) self.font = { path, size, flags } end
+    function methods:SetFont(path, size, flags)
+        if options.failFont == path then error("font unavailable") end
+        self.font = { path, size, flags }
+    end
 
     function methods:GetFont() return unpack(self.font or { "font.ttf", 12, "" }) end
 
@@ -180,13 +192,9 @@ function Mock.New(saved, options)
     function methods:Disable() self.enabled = false end
     function methods:SetupMenu(generator) self.menuGenerator = generator end
     function methods:OverrideText(text) self.text = text end
+    local newMenu
     function methods:GenerateMenu()
-        local menu = { entries = {} }
-        function menu:CreateRadio(text, isSelected, selectValue, value)
-            self.entries[#self.entries + 1] = {
-                text = text, isSelected = isSelected, selectValue = selectValue, value = value,
-            }
-        end
+        local menu = newMenu(self)
         self.menuGenerator(self, menu)
         self.menu = menu
     end
@@ -228,21 +236,37 @@ function Mock.New(saved, options)
     env.UIParent = create("Frame", "UIParent")
     env.Minimap = create("Frame", "Minimap", env.UIParent)
     env.GameTooltip = create("Frame", "GameTooltip", env.UIParent)
+    function env.GameTooltip:SetOwner(owner, anchor)
+        self.owner, self.anchor, self.lines = owner, anchor, {}
+    end
+    function env.GameTooltip:AddLine(text)
+        self.lines[#self.lines + 1] = text
+    end
     env.SettingsPanel = create("Frame", "SettingsPanel", env.UIParent)
     env.SettingsPanel:Hide()
     env.HideUIPanel = function(panel) panel:Hide() end
     env.MenuUtil = {}
-    function env.MenuUtil.CreateContextMenu(owner, generator)
-        local menu = { buttons = {}, checkboxes = {}, entries = {}, owner = owner }
+    newMenu = function(owner)
+        local menu = { buttons = {}, checkboxes = {}, entries = {}, owner = owner, enabled = true }
+        function menu:SetEnabled(value) self.enabled = value end
         function menu:CreateButton(text, callback)
-            local entry = { kind = "button", text = text, callback = callback }
+            local entry = newMenu(owner)
+            entry.kind, entry.text, entry.callback = "button", text, callback
             self.buttons[#self.buttons + 1] = entry
             self.entries[#self.entries + 1] = entry
+            return entry
         end
         function menu:CreateCheckbox(text, isSelected, onSelect, value)
             local entry = { kind = "checkbox", text = text, isSelected = isSelected, onSelect = onSelect, value = value }
+            function entry:SetEnabled(enabled) self.enabled = enabled end
             self.checkboxes[#self.checkboxes + 1] = entry
             self.entries[#self.entries + 1] = entry
+            return entry
+        end
+        function menu:CreateRadio(text, isSelected, selectValue, value)
+            self.entries[#self.entries + 1] = {
+                text = text, isSelected = isSelected, selectValue = selectValue, value = value,
+            }
         end
         function menu:CreateTitle(text)
             self.entries[#self.entries + 1] = { kind = "title", text = text }
@@ -250,7 +274,10 @@ function Mock.New(saved, options)
         function menu:CreateDivider()
             self.entries[#self.entries + 1] = { kind = "divider" }
         end
-
+        return menu
+    end
+    function env.MenuUtil.CreateContextMenu(owner, generator)
+        local menu = newMenu(owner)
         generator(owner, menu)
         world.contextMenu = menu
     end

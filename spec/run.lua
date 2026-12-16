@@ -160,6 +160,22 @@ test("vendor reconciliation uses vendor proceeds when holdings use market value"
     equal(w.ns:GetSnapshot().sessionGoldTotal, 350)
 end)
 
+test("vendor sale replaces the market estimate with the actual proceeds", function()
+    local w = Mock.New(nil, { installedAddons = { Auctionator = true } }):Load():Start()
+    local id, link = 1909, "|Hitem:1909:0|h[Ore]|h"
+    w.items[id] = { name = "Ore", link = link, quality = 2, sellPrice = 80000 }
+    w.env.Auctionator = { API = { v1 = { GetAuctionPriceByItemLink = function() return 100000 end } } }
+    w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF, link))
+    equal(w.ns:GetSnapshot().sessionItemValue, 100000)
+    equal(w.ns:GetSnapshot().sessionGoldTotal, 100000)
+    w.itemCounts[id] = 1; w:Fire("BAG_UPDATE_DELAYED"); w:Fire("MERCHANT_SHOW")
+    w.itemCounts[id] = 0; w.money = 81000
+    w:Fire("BAG_UPDATE_DELAYED"); w:Fire("PLAYER_MONEY"); w:Tick(0)
+    equal(w.ns:GetSnapshot().sessionItemValue, 0)
+    equal(w.ns:GetSnapshot().sessionGold, 80000)
+    equal(w.ns:GetSnapshot().sessionGoldTotal, 80000)
+end)
+
 test("bag updates revalue newly looted bound items at vendor price", function()
     local w = Mock.New(nil, { installedAddons = { Auctionator = true } }):Load():Start()
     local id, link = 1902, "|Hitem:1902:0|h[Bound]|h"
@@ -234,68 +250,94 @@ test("pricing choices revalue holdings and never call disabled sources", functio
     equal(w.ns:GetSnapshot().sessionGoldTotal, 250)
 end)
 
-test("TSM source dropdown selects and persists AuctionDB prices", function()
+test("quality price menus select multiple sources and revalue tracked items", function()
     local options = { installedAddons = { Auctionator = true, TradeSkillMaster = true } }
     local w = Mock.New(nil, options):Load():Start()
     local id, link = 1906, "|Hitem:1906:0|h[Ore]|h"
-    local prices = { DBRegionMarketAvg = 200, DBMarket = 250 }
-    local lastSource
+    local prices = { DBRegionMarketAvg = 200, DBMarket = 250, Destroy = 75, DBMinBuyout = 40 }
     w.items[id] = { name = "Ore", link = link, quality = 2, sellPrice = 50 }
     w.env.Auctionator = { API = { v1 = { GetAuctionPriceByItemLink = function() return 300 end } } }
     w.env.TSM_API = { ToItemString = function() return "i:1906" end,
-        GetCustomPriceValue = function(source)
-            lastSource = source; return prices[source]
-        end }
+        GetCustomPriceValue = function(source) return prices[source] end }
     w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF_MULTIPLE, link, 2))
-    equal(lastSource, "DBRegionMarketAvg")
     equal(w.ns:GetSnapshot().sessionItemValue, 400)
-    local page = w.categories[3].panel
-    page:Show()
-    local dropdown = page.controls[5]
-    equal(dropdown:IsShown(), true)
-    equal(dropdown:GetText(), "DBRegionMarketAvg")
-    dropdown:GenerateMenu()
-    local sources = {
-        "DBRegionMarketAvg", "DBRegionSaleAvg", "DBRegionHistorical",
-        "DBMarket", "DBMinBuyout", "DBRecent", "DBHistorical",
-    }
-    equal(#dropdown.menu.entries, #sources)
-    local market
-    for index, entry in ipairs(dropdown.menu.entries) do
-        equal(entry.value, sources[index])
-        if entry.value == "DBMarket" then market = entry end
+    local gold = w.ns.UI.windows.gold
+    gold.scripts.OnMouseUp(gold, "RightButton")
+    local priceMenu = w.contextMenu.buttons[5]
+    equal(#priceMenu.buttons, 6)
+    local group = priceMenu.buttons[3]
+    equal(group.text, "|cff1eff00Uncommon|r")
+    equal(#group.checkboxes, 10)
+    equal(group.checkboxes[1].text, w.ns.L.VENDOR_PRICE)
+    equal(group.checkboxes[2].text, "Auctionator: Market Value")
+    equal(group.checkboxes[3].value, "goldPrice_q2_DBMarket")
+    equal(group.checkboxes[4].value, "goldPrice_q2_DBMinBuyout")
+    equal(group.checkboxes[5].value, "goldPrice_q2_Destroy")
+    equal(group.checkboxes[6].value, "goldPrice_q2_DBRegionMarketAvg")
+    local optionsByKey = {}
+    for _, entry in ipairs(group.checkboxes) do
+        if entry.value then optionsByKey[entry.value] = entry end
     end
-    assert(market)
-    equal(market.isSelected(market.value), false)
-    market.selectValue(market.value)
-    equal(market.isSelected(market.value), true)
-    equal(dropdown:GetText(), "DBMarket")
-    equal(lastSource, "DBMarket")
+    equal(group.checkboxes[1].isSelected(), true)
+    equal(group.checkboxes[1].enabled, false)
+    equal(priceMenu.buttons[1].checkboxes[2].enabled, false)
+    local market = optionsByKey.goldPrice_q2_DBMarket
+    local region = optionsByKey.goldPrice_q2_DBRegionMarketAvg
+    local destroy = optionsByKey.goldPrice_q2_Destroy
+    local minbuyout = optionsByKey.goldPrice_q2_DBMinBuyout
+    assert(market and region and destroy and minbuyout)
+    equal(market.text, "TSM: Market Value (DBMarket)")
+    equal(destroy.text, "TSM: Destroy (Disenchant/Milling/Prospecting)")
+    equal(market.enabled, true)
+    market.onSelect(market.value)
+    equal(w.ns:GetSnapshot().sessionItemValue, 400)
+    destroy.onSelect(destroy.value)
+    equal(w.ns:GetSnapshot().sessionItemValue, 150)
+    minbuyout.onSelect(minbuyout.value)
+    equal(w.ns:GetSnapshot().sessionItemValue, 100)
+    destroy.onSelect(destroy.value); minbuyout.onSelect(minbuyout.value)
+    region.onSelect(region.value)
     equal(w.ns:GetSnapshot().sessionItemValue, 500)
     prices.DBMarket = nil
     equal(w.ns.API.GetItemDetails(id), 300)
     w.env.Auctionator.API.v1.GetAuctionPriceByItemLink = function() return nil end
     equal(w.ns.API.GetItemDetails(id), 50)
     prices.DBMarket = 250
+    w.items[1907] = { name = "Cloth", link = "|Hitem:1907:0|h[Cloth]|h", quality = 3, sellPrice = 50 }
+    equal(w.ns.API.GetItemDetails(id), 250)
+    equal(w.ns.API.GetItemDetails(1907), 200)
     w.ns:SetSetting("useTSM", false)
-    equal(dropdown:IsShown(), false)
-    equal(w.env.XPGoldDB.settings.tsmPriceSource, "DBMarket")
+    gold.scripts.OnMouseUp(gold, "RightButton")
+    equal(w.contextMenu.buttons[5].buttons[3].checkboxes[3].enabled, false)
+    equal(w.env.XPGoldDB.settings.goldPrice_q2_DBMarket, true)
     w.ns:SetSetting("useTSM", true)
-    equal(dropdown:IsShown(), true)
-    equal(dropdown:GetText(), "DBMarket")
     local reload = Mock.New(w.env.XPGoldDB, options):Load():Start(true)
-    reload.categories[3].panel:Show()
-    equal(reload.categories[3].panel.controls[5]:GetText(), "DBMarket")
-    reload.ns:SetSetting("tsmPriceSource", "invalid")
-    equal(reload.ns.Database.GetSetting("tsmPriceSource"), "DBRegionMarketAvg")
-    local invalid = Mock.New({ settings = { tsmPriceSource = "invalid" } }, options):Load():Start(true)
-    equal(invalid.ns.Database.GetSetting("tsmPriceSource"), "DBRegionMarketAvg")
+    equal(reload.ns.Database.GetSetting("goldPrice_q2_DBMarket"), true)
+    equal(reload.ns.Database.GetSetting("goldPrice_q2_DBRegionMarketAvg"), false)
+    equal(reload.ns.Database.GetSetting("goldPrice_q3_DBRegionMarketAvg"), true)
+    equal(reload.ns.Database.GetSetting("goldPrice_q3_DBMarket"), false)
 end)
 
-test("TSM source dropdown is hidden when TSM is missing", function()
+test("pricing menus disable unavailable addons and preserve the vendor fallback", function()
     local w = Mock.New():Load():Start()
-    w.categories[3].panel:Show()
-    equal(w.categories[3].panel.controls[5]:IsShown(), false)
+    local gold = w.ns.UI.windows.gold
+    gold.scripts.OnMouseUp(gold, "RightButton")
+    local group = w.contextMenu.buttons[5].buttons[3]
+    equal(group.checkboxes[1].isSelected(), true)
+    for _, entry in ipairs(group.checkboxes) do equal(entry.enabled, false) end
+end)
+
+test("schema v6 migrates the chosen TSM source to every quality", function()
+    local saved = { schemaVersion = 6, settings = { tsmPriceSource = "DBMarket" } }
+    local w = Mock.New(saved):Load():Start(true)
+    equal(saved.schemaVersion, 8)
+    for quality = 0, 7 do
+        local prefix = "goldPrice_q" .. quality .. "_"
+        equal(w.ns.Database.GetSetting(prefix .. "DBMarket"), true)
+        equal(w.ns.Database.GetSetting(prefix .. "DBRegionMarketAvg"), false)
+    end
+    local invalid = Mock.New({ schemaVersion = 6, settings = { tsmPriceSource = "invalid" } }):Load():Start(true)
+    equal(invalid.ns.Database.GetSetting("goldPrice_q2_DBRegionMarketAvg"), true)
 end)
 
 test("missing pricing addon revalues saved holdings after reload", function()
@@ -339,7 +381,7 @@ test("SavedVariables are untouched until the matching ADDON_LOADED", function()
     w:Fire("ADDON_LOADED", "OtherAddon")
     equal(w.env.XPGoldDB, nil)
     w:Fire("ADDON_LOADED", "XPGoldTracker")
-    equal(w.env.XPGoldDB.schemaVersion, 6)
+    equal(w.env.XPGoldDB.schemaVersion, 8)
 end)
 
 test("gold income and expenses are independent and samples idempotent", function()
@@ -351,6 +393,70 @@ test("gold income and expenses are independent and samples idempotent", function
     equal(w.env.XPGoldDB.totals.moneyCopper, 250)
 end)
 
+test("session total and hourly rate include expenses and can become negative", function()
+    local w = Mock.New():Load()
+    w.money = 200000
+    w:Start()
+    local gold = w.ns.UI.windows.gold
+    w.money = 100000; w:Fire("PLAYER_MONEY")
+    equal(w.ns:GetSnapshot().sessionGoldTotal, -100000)
+    equal(gold.sessionTotalValue:GetText(), "-" .. w.ns.L.CURRENCY:format(10, 0, 0))
+    equal(gold.sessionRateValue:GetText(), "-")
+    w.money = 110000; w:Fire("PLAYER_MONEY")
+    equal(w.ns:GetSnapshot().sessionGoldTotal, -90000)
+    equal(gold.sessionTotalValue:GetText(), "-" .. w.ns.L.CURRENCY:format(9, 0, 0))
+    local id, link = 1907, "|Hitem:1907:0|h[Ore]|h"
+    w.items[id] = { name = "Ore", link = link, quality = 1, sellPrice = 20000 }
+    w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF, link))
+    equal(w.ns:GetSnapshot().sessionGoldTotal, -70000)
+    w:Tick(5)
+    equal(gold.sessionRateValue:GetText(), "-" .. w.ns.L.CURRENCY:format(5040, 0, 0) .. "/h")
+    w.ns:SetSetting("enableGoldTracking", false); w:Tick(10)
+    equal(gold.sessionRateValue:GetText(), "-" .. w.ns.L.CURRENCY:format(5040, 0, 0) .. "/h")
+    w.ns:SetSetting("enableGoldTracking", true)
+    equal(w.ns:GetSnapshot().totalGoldTotal, -90000)
+    local reload = Mock.New(w.env.XPGoldDB):Load()
+    reload.money, reload.now = w.money, w.now
+    reload:Start(true)
+    equal(reload.ns:GetSnapshot().sessionGoldTotal, -70000)
+    equal(reload.ns.UI.windows.gold.sessionTotalValue:GetText(), "-" .. reload.ns.L.CURRENCY:format(7, 0, 0))
+    reload.money = 180000; reload:Fire("PLAYER_MONEY")
+    equal(reload.ns:GetSnapshot().sessionGoldTotal, 0)
+    equal(reload.ns.UI.windows.gold.sessionTotalValue:GetText(), reload.ns.L.CURRENCY:format(0, 0, 0))
+    equal(reload.ns.UI.windows.gold.sessionRateValue:GetText(), reload.ns.L.CURRENCY:format(0, 0, 0) .. "/h")
+    reload.money = 190000; reload:Fire("PLAYER_MONEY")
+    equal(reload.ns:GetSnapshot().sessionGoldTotal, 10000)
+    reload.ns:ResetGoldSession()
+    equal(reload.ns:GetSnapshot().sessionGoldTotal, 0)
+    equal(reload.ns.UI.windows.gold.sessionRateValue:GetText(), "-")
+end)
+
+test("lifetime total includes only cash income minus expenses, not auction item estimates", function()
+    local w = Mock.New():Load()
+    w.money = 200000
+    w:Start()
+    local id, link = 1908, "|Hitem:1908:0|h[Ore]|h"
+    w.items[id] = { name = "Ore", link = link, quality = 1, sellPrice = 100000 }
+    w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF, link))
+    equal(w.ns:GetSnapshot().sessionGoldTotal, 100000)
+    equal(w.ns:GetSnapshot().totalGoldTotal, 0)
+    w.money = 190000; w:Fire("PLAYER_MONEY")
+    equal(w.ns:GetSnapshot().totalGoldTotal, -10000)
+    equal(w.ns.UI.windows.gold.totalTotalValue:GetText(), "-" .. w.ns.L.CURRENCY:format(1, 0, 0))
+    w.itemCounts[id] = 0; w:Fire("BAG_UPDATE_DELAYED")
+    w.money = 340000; w:Fire("PLAYER_MONEY")
+    equal(w.ns:GetSnapshot().totalGoldTotal, 140000)
+    equal(w.ns.UI.windows.gold.totalCashValue:GetText(), w.ns.L.CURRENCY:format(15, 0, 0))
+    equal(w.ns.UI.windows.gold.totalSpentValue:GetText(), w.ns.L.CURRENCY:format(1, 0, 0))
+    equal(w.ns.UI.windows.gold.totalTotalValue:GetText(), w.ns.L.CURRENCY:format(14, 0, 0))
+    local reload = Mock.New(w.env.XPGoldDB):Load()
+    reload.money = w.money
+    reload:Start(true)
+    equal(reload.ns:GetSnapshot().totalGoldTotal, 140000)
+    reload.ns:ResetGoldSession()
+    equal(reload.ns:GetSnapshot().totalGoldTotal, 140000)
+end)
+
 test("localized loot counts and vendor value contribute to combined totals", function()
     local w = Mock.New():Load():Start()
     local itemID, link = 1001, "|Hitem:1001:0|h[Test ore]|h"
@@ -360,7 +466,7 @@ test("localized loot counts and vendor value contribute to combined totals", fun
     equal(w.env.XPGoldDB.totals.itemLootCount, 3)
     equal(w.env.XPGoldDB.session.itemValueCopper, 111)
     equal(w.ns:GetSnapshot().sessionGoldTotal, 111)
-    equal(w.ns.UI.windows.gold.q1Label:GetText(), "|cffffffffCommon|r")
+    equal(w.ns.UI.windows.gold.q1Label:GetText(), "|cffffffffCommon|r (3)")
     equal(w.ns.UI.windows.gold.q1Value:GetText(), w.ns.Utils.Currency(111))
     equal(w.ns.UI.windows.gold.sessionItemValueValue:GetText(), w.ns.Utils.Currency(111))
     equal(w.ns.UI.windows.gold.sessionTotalValue:GetText(), w.ns.Utils.Currency(111))
@@ -372,8 +478,10 @@ test("currency denominations use distinct gold, silver, and copper colors", func
     local w = Mock.New():Load():Start()
     equal(w.ns.Utils.Currency(123456), "|cffffd70012g|r |cffc7c7cf34s|r |cffeda55f56c|r")
     equal(w.ns.Utils.Currency(0), "|cffffd7000g|r |cffc7c7cf0s|r |cffeda55f0c|r")
+    equal(w.ns.Utils.Currency(-101), "-|cffffd7000g|r |cffc7c7cf1s|r |cffeda55f1c|r")
     local german = Mock.New(nil, { locale = "deDE" }):Load():Start()
     equal(german.ns.Utils.Currency(123456), "|cffffd70012g|r |cffc7c7cf34s|r |cffeda55f56k|r")
+    equal(german.ns.Utils.Currency(-123456), "-|cffffd70012g|r |cffc7c7cf34s|r |cffeda55f56k|r")
 end)
 
 test("uncached vendor price is loaded later for tracked remaining loot", function()
@@ -398,8 +506,8 @@ test("loot qualities display colored labels and remaining copper values", functi
         equal(w.ns:GetSnapshot().sessionItemQualities[quality], (quality + 1) * 2)
     end
     local frame = w.ns.UI.windows.gold
-    equal(frame.q0Label:GetText(), "|cff9d9d9dPoor|r")
-    equal(frame.q2Label:GetText(), "|cff1eff00Uncommon|r")
+    equal(frame.q0Label:GetText(), "|cff9d9d9dPoor|r (1)")
+    equal(frame.q2Label:GetText(), "|cff1eff00Uncommon|r (3)")
     equal(frame.q3Value:GetText(), w.ns.Utils.Currency(8))
     equal(frame.q4Value:GetText(), w.ns.Utils.Currency(10))
     equal(frame.q6Label, nil); equal(frame.qualityLabels, nil)
@@ -436,6 +544,7 @@ test("pending qualities survive reload and are cleared by farm reset", function(
     equal(reloaded.ns:GetSnapshot().sessionItemQualities[2], 20)
     reloaded.ns:ResetGoldSession()
     equal(reloaded.ns:GetSnapshot().sessionItemQualities[2], 0)
+    equal(reloaded.ns:GetSnapshot().sessionItemQualityCounts[2], 0)
     equal(reloaded.ns:GetSnapshot().sessionItemQualities.unknown, 0)
     equal(saved.totals.itemLootCount, 2)
 end)
@@ -449,6 +558,8 @@ test("quality values decrease when tracked items are sold", function()
     w.itemCounts[id] = 1; w.money = 1050
     w:Fire("PLAYER_MONEY"); w:Fire("BAG_UPDATE_DELAYED"); w:Tick(0)
     equal(w.ns:GetSnapshot().sessionItemQualities[3], 50)
+    equal(w.ns:GetSnapshot().sessionItemQualityCounts[3], 1)
+    equal(w.ns.UI.windows.gold.q3Label:GetText(), "|cff0070ddRare|r (1)")
     equal(w.ns:GetSnapshot().sessionItemValue, 50)
 end)
 
@@ -729,7 +840,7 @@ end
 test("schema v3 migration adds empty item totals without changing gold", function()
     local saved = populated(); saved.schemaVersion = 3
     Mock.New(saved):Load():Start(true)
-    equal(saved.schemaVersion, 6)
+    equal(saved.schemaVersion, 8)
     equal(saved.session.moneyCopper, 500); equal(saved.totals.moneyCopper, 6000)
     equal(saved.session.itemLootCount, 0); equal(saved.totals.itemValueCopper, 0)
     equal(type(saved.session.itemHoldings), "table")
@@ -739,7 +850,7 @@ test("schema v4 migration preserves historical loot as unknown", function()
     local saved = populated(); saved.schemaVersion = 4
     saved.session.itemLootCount, saved.totals.itemLootCount = 7, 40
     local w = Mock.New(saved):Load():Start(true)
-    equal(saved.schemaVersion, 6)
+    equal(saved.schemaVersion, 8)
     equal(saved.session.itemQualityCounts.unknown, 7)
     equal(saved.session.itemQualityCounts[2], 0)
     equal(saved.totals.itemLootCount, 40)
@@ -827,7 +938,7 @@ test("versionless and partially corrupt supported data are normalized", function
         "bad"
     }
     local w = Mock.New(saved):Load():Start(true)
-    equal(saved.schemaVersion, 6); equal(saved.totals.xp, 125)
+    equal(saved.schemaVersion, 8); equal(saved.totals.xp, 125)
     equal(saved.settings.enableGoldTracking, true)
     equal(saved.settings.xpFontSize, 20); equal(saved.settings.xpFrameWidth, 300)
     equal(w.env.XPGoldDB.session.moneyCopper, 0)
@@ -1036,7 +1147,7 @@ test("settings register three pages with controls built only on show", function(
     for index = 2, 3 do
         local page = w.categories[index].panel
         page:Show()
-        equal(#page.controls, index == 2 and 6 or 9)
+        equal(#page.controls, index == 2 and 7 or 9)
     end
 end)
 
@@ -1046,10 +1157,231 @@ test("combat blocks opening options and defers registration", function()
     equal(#w.categories, 0)
     w.ns.UI:OpenOptions()
     equal(w.openedCategory, nil)
+    w.ns.Commands.Route("config")
+    equal(w.ns.UI.optionsWindow, nil)
     w.combat = false; w:Fire("PLAYER_REGEN_ENABLED")
     equal(#w.categories, 3)
     equal(w.openedCategory, nil) -- never unexpectedly open the UI when combat ends
     w.ns.UI:OpenOptions(); equal(w.openedCategory, 1)
+end)
+
+test("standalone settings reuse pages and close without the game menu", function()
+    local w = Mock.New(nil, { installedAddons = { TradeSkillMaster = true } }):Load():Start()
+    equal(w.ns.UI.optionsWindow, nil)
+    w.ns.Commands.Route("config")
+    local window = w.ns.UI.optionsWindow
+    equal(window:IsShown(), true)
+    equal(w.env.SettingsPanel:IsShown(), false)
+    equal(w.openedCategory, nil)
+    equal(#window.pages[1].controls, 4)
+    equal(window.pages[2].controls, nil)
+    window.tabs[2].scripts.OnClick()
+    equal(window.pages[1]:IsShown(), false)
+    equal(window.pages[2]:IsShown(), true)
+    equal(#window.pages[2].controls, 7)
+    window.pages[2].controls[3]:SetValue(480)
+    equal(w.ns.Database.GetSetting("xpFrameWidth"), 480)
+    window.tabs[3].scripts.OnClick()
+    equal(window.pages[2]:IsShown(), false)
+    equal(#window.pages[3].controls, 9)
+    local tsm = window.pages[3].controls[4]
+    tsm:SetChecked(false); tsm.scripts.OnClick(tsm)
+    equal(w.ns.Database.GetSetting("useTSM"), false)
+    tsm:SetChecked(true); tsm.scripts.OnClick(tsm)
+    equal(w.ns.Database.GetSetting("useTSM"), true)
+    w:PressEscape()
+    equal(window:IsShown(), false)
+    equal(w.gameMenuShown, nil)
+    w.ns.Commands.Route("config")
+    equal(window.pages[3]:IsShown(), true)
+    window.closeButton.scripts.OnClick()
+    equal(window:IsShown(), false)
+    equal(w.gameMenuShown, nil)
+    w.ns.UI:OpenOptions()
+    equal(w.openedCategory, 1)
+    equal(w.env.SettingsPanel:IsShown(), true)
+end)
+
+test("gold settings share display and price options with the context menu", function()
+    local options = { installedAddons = { Auctionator = true, TradeSkillMaster = true } }
+    local w = Mock.New(nil, options):Load():Start()
+    local id, link = 3903, "|Hitem:3903:0|h[Ore]|h"
+    w.items[id] = { name = "Ore", link = link, quality = 2, sellPrice = 50 }
+    w.env.Auctionator = { API = { v1 = { GetAuctionPriceByItemLink = function() return 300 end } } }
+    w.env.TSM_API = {
+        ToItemString = function() return "i:3903" end,
+        GetCustomPriceValue = function(source)
+            return ({ DBRegionMarketAvg = 200, DBMarket = 250 })[source]
+        end,
+    }
+    w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF, link))
+    equal(w.ns:GetSnapshot().sessionItemValue, 200)
+    w.ns.Commands.Route("config")
+    local window = w.ns.UI.optionsWindow
+    window.tabs[3].scripts.OnClick()
+    local page, gold = window.pages[3], w.ns.UI.windows.gold
+    equal(page.displayMenu:GetText(), w.ns.L.DISPLAY_INFO)
+    equal(page.priceMenu:GetText(), w.ns.L.PRICE_SOURCES)
+    page.displayMenu:GenerateMenu()
+    local q2
+    for _, entry in ipairs(page.displayMenu.menu.checkboxes) do
+        if entry.value == "goldRow_q2" then q2 = entry end
+    end
+    assert(q2)
+    q2.onSelect(q2.value)
+    equal(gold.q2Label:IsShown(), false)
+    gold.scripts.OnMouseUp(gold, "RightButton")
+    local contextDisplay = w.contextMenu.buttons[4]
+    for _, entry in ipairs(contextDisplay.checkboxes) do
+        if entry.value == "goldRow_q2" then
+            equal(entry.isSelected(entry.value), false)
+            entry.onSelect(entry.value)
+        end
+    end
+    equal(q2.isSelected(q2.value), true)
+    equal(gold.q2Label:IsShown(), true)
+    page.priceMenu:GenerateMenu()
+    local group = page.priceMenu.menu.buttons[3]
+    local market, region = group.checkboxes[3], group.checkboxes[6]
+    market.onSelect(market.value); region.onSelect(region.value)
+    equal(w.ns:GetSnapshot().sessionItemValue, 250)
+    gold.scripts.OnMouseUp(gold, "RightButton")
+    local contextGroup = w.contextMenu.buttons[5].buttons[3]
+    equal(contextGroup.checkboxes[3].isSelected(contextGroup.checkboxes[3].value), true)
+    equal(contextGroup.checkboxes[6].isSelected(contextGroup.checkboxes[6].value), false)
+    w.ns:SetSetting("useTSM", false)
+    page.priceMenu:GenerateMenu()
+    equal(page.priceMenu.menu.buttons[3].checkboxes[3].enabled, false)
+    equal(w.ns:GetSnapshot().sessionItemValue, 300)
+    local blizzardPage = w.categories[3].panel
+    blizzardPage:Show()
+    blizzardPage.priceMenu:GenerateMenu()
+    equal(blizzardPage.priceMenu.menu.buttons[3].checkboxes[3].enabled, false)
+    equal(blizzardPage.priceMenu.menu.buttons[3].checkboxes[3].isSelected(market.value), true)
+    local reload = Mock.New(w.env.XPGoldDB, options):Load():Start(true)
+    reload.categories[3].panel:Show()
+    reload.categories[3].panel.priceMenu:GenerateMenu()
+    equal(reload.categories[3].panel.priceMenu.menu.buttons[3].checkboxes[3].isSelected(market.value), true)
+end)
+
+test("gold settings menus work when the gold frame has never been shown", function()
+    local w = Mock.New({ settings = { showGoldFrame = false } }):Load():Start(true)
+    equal(w.ns.UI.windows.gold, nil)
+    local page = w.categories[3].panel
+    page:Show()
+    page.displayMenu:GenerateMenu()
+    page.priceMenu:GenerateMenu()
+    equal(#page.displayMenu.menu.checkboxes, 16)
+    equal(#page.priceMenu.menu.buttons, 6)
+    equal(w.ns.UI.windows.gold, nil)
+end)
+
+test("settings tooltips explain controls and labels in both locales", function()
+    for _, locale in ipairs({ "enUS", "deDE" }) do
+        local w = Mock.New(nil, { locale = locale }):Load():Start()
+        local pages = { w.categories[1].panel, w.categories[2].panel, w.categories[3].panel }
+        local keys = {
+            { "TRACK_XP", "TRACK_GOLD", "DEBUG", "HIDE_MINIMAP" },
+            { "TRACK_XP", "SHOW_XP", "WIDTH", "HEIGHT", "FONT_SIZE", "TRANSPARENCY", "FONT" },
+            { "TRACK_GOLD", "SHOW_GOLD", "USE_AUCTIONATOR", "USE_TSM",
+                "WIDTH", "HEIGHT", "FONT_SIZE", "TRANSPARENCY", "FONT" },
+        }
+        local function check(control, key)
+            local tooltip = w.env.GameTooltip
+            tooltip:Hide()
+            control.scripts.OnEnter(control)
+            equal(tooltip.owner, control)
+            equal(tooltip:GetText(), w.ns.L[key])
+            equal(tooltip.lines[1], w.ns.L[key .. "_TOOLTIP"])
+            assert(tooltip.lines[1] ~= key .. "_TOOLTIP")
+            equal(tooltip:IsShown(), true)
+            control.scripts.OnLeave(control)
+            equal(tooltip:IsShown(), false)
+        end
+        for index, page in ipairs(pages) do
+            page:Show()
+            for controlIndex, key in ipairs(keys[index]) do
+                local control = page.controls[controlIndex]
+                check(control, key)
+                check(control.tooltipLabel, key)
+            end
+        end
+        local reset
+        for _, frame in ipairs(w.frames) do
+            if frame.parent == pages[1] and frame.text == w.ns.L.RESET_GOLD then reset = frame end
+        end
+        assert(reset)
+        check(reset, "RESET_GOLD")
+        check(pages[3].displayMenu, "DISPLAY_INFO")
+        check(pages[3].priceMenu, "PRICE_SOURCES")
+        w.ns.Commands.Route("config")
+        w.ns.UI.optionsWindow.tabs[3].scripts.OnClick()
+        check(w.ns.UI.optionsWindow.pages[3].controls[3].tooltipLabel, "USE_AUCTIONATOR")
+    end
+end)
+
+test("font selections apply independently and persist across reload", function()
+    local w = Mock.New():Load():Start()
+    local xp, gold = w.ns.UI.windows.xp, w.ns.UI.windows.gold
+    local xpPage, goldPage = w.categories[2].panel, w.categories[3].panel
+    xpPage:Show(); goldPage:Show()
+    local dropdown = xpPage.fontDropdown
+    equal(dropdown:GetText(), w.ns.L.FONT_DEFAULT)
+    dropdown:GenerateMenu()
+    equal(#dropdown.menu.entries, 4)
+    local arial = dropdown.menu.entries[2]
+    equal(arial.isSelected(arial.value), false)
+    arial.selectValue(arial.value)
+    equal(dropdown:GetText(), w.ns.L.FONT_ARIAL)
+    for _, label in ipairs(xp.labels) do equal(label:GetFont(), "Fonts\\ARIALN.TTF") end
+    for _, label in ipairs(gold.labels) do equal(label:GetFont(), "font.ttf") end
+    w.ns:SetSetting("goldFont", "skurri")
+    for _, label in ipairs(gold.labels) do equal(label:GetFont(), "Fonts\\skurri.ttf") end
+    w:Tick(5)
+    equal(xp.levelText:GetFont(), "Fonts\\ARIALN.TTF")
+    goldPage.fontDropdown:GenerateMenu()
+    local morpheus = goldPage.fontDropdown.menu.entries[3]
+    morpheus.selectValue(morpheus.value)
+    for _, label in ipairs(gold.labels) do equal(label:GetFont(), "Fonts\\MORPHEUS.TTF") end
+    equal(xp.levelText:GetFont(), "Fonts\\ARIALN.TTF")
+    w.ns.Commands.Route("config")
+    w.ns.UI.optionsWindow.tabs[2].scripts.OnClick()
+    equal(w.ns.UI.optionsWindow.pages[2].fontDropdown:GetText(), w.ns.L.FONT_ARIAL)
+    local reload = Mock.New(w.env.XPGoldDB):Load():Start(true)
+    equal(reload.ns.UI.windows.xp.levelText:GetFont(), "Fonts\\ARIALN.TTF")
+    equal(reload.ns.UI.windows.gold.characterLabel:GetFont(), "Fonts\\MORPHEUS.TTF")
+    reload.ns:SetSetting("xpFont", "default")
+    for _, label in ipairs(reload.ns.UI.windows.xp.labels) do equal(label:GetFont(), "font.ttf") end
+    equal(reload.ns.UI.windows.gold.characterLabel:GetFont(), "Fonts\\MORPHEUS.TTF")
+    reload.ns:SetSetting("goldFont", "invalid")
+    equal(reload.ns.Database.GetSetting("goldFont"), "default")
+    equal(reload.ns.UI.windows.gold.characterLabel:GetFont(), "font.ttf")
+end)
+
+test("font choice works for lazy frames and reports missing fonts", function()
+    local path = "Fonts\\skurri.ttf"
+    local w = Mock.New({ settings = { showXPFrame = false } }, { failFont = path }):Load():Start(true)
+    equal(w.ns.UI.windows.xp, nil)
+    local page = w.categories[2].panel
+    page:Show()
+    w.ns:SetSetting("xpFont", "arial")
+    w.ns:SetSetting("showXPFrame", true)
+    equal(w.ns.UI.windows.xp.levelText:GetFont(), "Fonts\\ARIALN.TTF")
+    w.ns:SetSetting("showXPFrame", false)
+    page.fontDropdown:GenerateMenu()
+    page.fontDropdown.menu.entries[4].selectValue("skurri")
+    w.ns:SetSetting("showXPFrame", true)
+    equal(w.ns.UI.windows.xp.levelText:GetFont(), "font.ttf")
+    local found = 0
+    for _, message in ipairs(w.messages) do
+        if message:find(path, 1, true) then found = found + 1 end
+    end
+    equal(found, 1)
+    w.ns:SetSetting("enableXPTracking", false)
+    equal(page.fontDropdown.enabled, false)
+    equal(page.fontDropdown.alpha, 0.4)
+    w.ns:SetSetting("enableXPTracking", true)
+    equal(page.fontDropdown.enabled, true)
 end)
 
 test("sliders clamp values and do not write when merely synchronized", function()
@@ -1120,9 +1452,11 @@ test("minimap clicks toggle both frames and settings without frame close buttons
     button.scripts.OnClick(button, "LeftButton")
     equal(gold:IsShown(), true); equal(xp:IsShown(), true)
     button.scripts.OnClick(button, "RightButton")
-    equal(w.env.SettingsPanel:IsShown(), true)
-    button.scripts.OnClick(button, "RightButton")
+    equal(w.ns.UI.optionsWindow:IsShown(), true)
     equal(w.env.SettingsPanel:IsShown(), false)
+    button.scripts.OnClick(button, "RightButton")
+    equal(w.ns.UI.optionsWindow:IsShown(), false)
+    equal(w.gameMenuShown, nil)
 end)
 
 test("goldframe context menu resets the farm session and opens settings", function()
@@ -1132,25 +1466,165 @@ test("goldframe context menu resets the farm session and opens settings", functi
     w.items[itemID] = { name = "Menu ore", link = link, sellPrice = 80 }
     w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF, link))
     equal(gold.totalItemValueLabel, nil)
-    equal(gold.totalTotalValue:GetText(), w.ns.Utils.Currency(80))
+    equal(gold.totalTotalValue:GetText(), w.ns.Utils.Currency(0))
     gold.scripts.OnMouseUp(gold, "RightButton")
-    equal(#w.contextMenu.buttons, 2)
-    equal(w.contextMenu.buttons[1].text, w.ns.L.RESET_GOLD)
-    equal(w.contextMenu.buttons[2].text, w.ns.L.OPEN_SETTINGS)
-    w.contextMenu.buttons[1].callback()
+    equal(#w.contextMenu.buttons, 6)
+    equal(w.contextMenu.entries[1].text, w.ns.L.GOLDFARM_MENU)
+    equal(w.contextMenu.buttons[1].text, w.ns.L.SESSION_START)
+    equal(w.contextMenu.buttons[2].text, w.ns.L.SESSION_STOP)
+    equal(w.contextMenu.buttons[3].text, w.ns.L.SESSION_CLEAR)
+    equal(w.contextMenu.buttons[4].text, w.ns.L.DISPLAY_INFO)
+    equal(w.contextMenu.buttons[5].text, w.ns.L.PRICE_SOURCES)
+    equal(w.contextMenu.buttons[6].text, w.ns.L.OPEN_SETTINGS)
+    equal(w.contextMenu.buttons[1].enabled, false)
+    equal(w.contextMenu.buttons[2].enabled, true)
+    w.contextMenu.buttons[3].callback()
     equal(w.env.XPGoldDB.session.itemValueCopper, 0)
     equal(w.env.XPGoldDB.totals.itemValueCopper, 80)
     equal(gold.resetButton, nil)
     gold.scripts.OnMouseUp(gold, "RightButton")
+    w.contextMenu.buttons[6].callback()
+    equal(w.ns.UI.optionsWindow:IsShown(), true)
+    equal(w.env.SettingsPanel:IsShown(), false)
+end)
+
+test("session menu pauses only farm gains and time across reload and module toggles", function()
+    local w = Mock.New():Load():Start()
+    local gold = w.ns.UI.windows.gold
+    w:Tick(5)
+    w.money = 1100
+    gold.scripts.OnMouseUp(gold, "RightButton")
     w.contextMenu.buttons[2].callback()
-    equal(w.openedCategory, 1)
+    equal(w.ns:GetSnapshot().sessionGold, 100)
+    equal(w.ns:GetSnapshot().totalGold, 100)
+    gold.scripts.OnMouseUp(gold, "RightButton")
+    equal(w.contextMenu.buttons[1].enabled, true)
+    equal(w.contextMenu.buttons[2].enabled, false)
+    local id, link = 3001, "|Hitem:3001:0|h[Paused loot]|h"
+    w.items[id] = { name = "Paused loot", link = link, quality = 2, sellPrice = 25 }
+    w.money = 1300; w:Fire("PLAYER_MONEY")
+    w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF_MULTIPLE, link, 2))
+    w:Tick(10)
+    equal(w.ns:GetSnapshot().goldElapsed, 5)
+    equal(w.ns:GetSnapshot().sessionGold, 100)
+    equal(w.ns:GetSnapshot().totalGold, 300)
+    equal(w.ns:GetSnapshot().sessionItemsLooted, 0)
+    equal(w.ns:GetSnapshot().totalItemsLooted, 2)
+    equal(w.ns:GetSnapshot().sessionItemValue, 0)
+
+    local reload = Mock.New(w.env.XPGoldDB):Load()
+    reload.now, reload.money = w.now + 20, w.money
+    reload.items[id] = w.items[id]
+    reload:Start(true)
+    equal(reload.ns:GetSnapshot().goldElapsed, 5)
+    equal(reload.ns.Database.IsGoldSessionRunning(), false)
+    reload.ns:SetSetting("enableGoldTracking", false)
+    reload.ns.UI.windows.gold.scripts.OnMouseUp(reload.ns.UI.windows.gold, "RightButton")
+    equal(reload.contextMenu.buttons[1].enabled, false)
+    reload:Tick(5)
+    reload.ns:SetSetting("enableGoldTracking", true)
+    reload:Tick(5)
+    equal(reload.ns:GetSnapshot().goldElapsed, 5)
+    gold = reload.ns.UI.windows.gold
+    reload.money = 1250
+    gold.scripts.OnMouseUp(gold, "RightButton")
+    reload.contextMenu.buttons[1].callback()
+    equal(reload.ns:GetSnapshot().sessionSpent, 0)
+    equal(reload.ns:GetSnapshot().totalSpent, 50)
+    reload:Tick(5)
+    reload.money = 1300; reload:Fire("PLAYER_MONEY")
+    equal(reload.ns:GetSnapshot().goldElapsed, 10)
+    equal(reload.ns:GetSnapshot().sessionGold, 150)
+    equal(reload.ns:GetSnapshot().totalGold, 350)
+    gold.scripts.OnMouseUp(gold, "RightButton")
+    reload.contextMenu.buttons[2].callback()
+    reload.contextMenu.buttons[3].callback()
+    reload:Tick(5)
+    equal(reload.ns:GetSnapshot().goldElapsed, 0)
+    equal(reload.ns.Database.IsGoldSessionRunning(), false)
+    equal(reload.ns:GetSnapshot().sessionGold, 0)
+    equal(reload.ns:GetSnapshot().totalGold, 350)
+    local relog = Mock.New(reload.env.XPGoldDB):Load():Start()
+    equal(relog.ns.Database.IsGoldSessionRunning(), true)
+end)
+
+test("vendor sales while paused adjust session holdings but only lifetime cash", function()
+    local w = Mock.New():Load():Start()
+    local id, link = 3002, "|Hitem:3002:0|h[Sale loot]|h"
+    w.items[id] = { name = "Sale loot", link = link, quality = 2, sellPrice = 50 }
+    w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF_MULTIPLE, link, 2))
+    w.itemCounts[id] = 2; w:Fire("BAG_UPDATE_DELAYED")
+    w.ns:SetGoldSessionRunning(false)
+    w:Fire("MERCHANT_SHOW")
+    w.itemCounts[id] = 1; w.money = 1050
+    w:Fire("PLAYER_MONEY"); w:Fire("BAG_UPDATE_DELAYED"); w:Tick(0)
+    equal(w.ns:GetSnapshot().sessionGold, 0)
+    equal(w.ns:GetSnapshot().totalGold, 50)
+    equal(w.ns:GetSnapshot().sessionItemValue, 50)
+    equal(w.ns:GetSnapshot().sessionItemQualityCounts[2], 1)
+end)
+
+test("items header collapses remaining counts and value without changing row choices", function()
+    local w = Mock.New():Load():Start()
+    local gold = w.ns.UI.windows.gold
+    gold.lootToggle.scripts.OnClick(gold.lootToggle, "LeftButton")
+    equal(gold.lootHeaderLabel:GetText(), "[+] " .. w.ns.L.LOOT_QUALITY_HEADER .. " (0)")
+    equal(gold.lootHeaderValue:GetText(), w.ns.Utils.Currency(0))
+    gold.lootToggle.scripts.OnClick(gold.lootToggle, "LeftButton")
+    gold.lootToggle.scripts.OnDragStart()
+    gold.lootToggle.scripts.OnDragStop()
+    assert(w.ns.Database.GetFramePosition("gold"))
+    local id, link = 3900, "|Hitem:3900:0|h[Ore]|h"
+    local rareID, rareLink = 3901, "|Hitem:3901:0|h[Other]|h"
+    local unknown = "|Hitem:3902:0|h[Unknown]|h"
+    w.items[id] = { name = "Ore", link = link, quality = 2, sellPrice = 50 }
+    w.items[rareID] = { name = "Other", link = rareLink, quality = 6, sellPrice = 25 }
+    w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF_MULTIPLE, link, 2))
+    w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF_MULTIPLE, rareLink, 3))
+    w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF, unknown))
+    equal(select(3, gold.sessionHeaderLabel:GetPoint()), -30)
+    equal(select(3, gold.farmDurationLabel:GetPoint()), -50)
+    equal(gold.lootHeaderLabel:GetText(), "[-] " .. w.ns.L.LOOT_QUALITY_HEADER)
+    equal(gold.lootHeaderValue:IsShown(), false)
+    local initialHeight = gold:GetHeight()
+    gold.lootToggle.scripts.OnClick(gold.lootToggle, "LeftButton")
+    equal(gold.lootHeaderLabel:GetText(), "[+] " .. w.ns.L.LOOT_QUALITY_HEADER .. " (6)")
+    equal(gold.lootHeaderValue:GetText(), w.ns.Utils.Currency(175))
+    equal(gold.lootHeaderValue:IsShown(), true)
+    equal(gold.dividers.lootHeader:IsShown(), false)
+    equal(gold:GetHeight(), initialHeight - 6 * (w.ns.Database.GetSetting("goldFontSize") + 8))
+    for quality = 0, 5 do
+        equal(gold["q" .. quality .. "Label"]:IsShown(), false)
+        equal(w.ns.Database.GetSetting("goldRow_q" .. quality), true)
+    end
+    w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF, link))
+    equal(gold.lootHeaderLabel:GetText(), "[+] " .. w.ns.L.LOOT_QUALITY_HEADER .. " (7)")
+    equal(gold.lootHeaderValue:GetText(), w.ns.Utils.Currency(225))
+    w.itemCounts[id] = 3; w:Fire("BAG_UPDATE_DELAYED"); w:Fire("MERCHANT_SHOW")
+    w.itemCounts[id] = 2; w.money = 1050
+    w:Fire("PLAYER_MONEY"); w:Fire("BAG_UPDATE_DELAYED"); w:Tick(0)
+    equal(gold.lootHeaderLabel:GetText(), "[+] " .. w.ns.L.LOOT_QUALITY_HEADER .. " (6)")
+    equal(gold.lootHeaderValue:GetText(), w.ns.Utils.Currency(175))
+    gold.lootToggle.scripts.OnClick(gold.lootToggle, "RightButton")
+    equal(w.contextMenu.buttons[4].text, w.ns.L.DISPLAY_INFO)
+    w.ns:SetSetting("goldRow_q1", false)
+    local reload = Mock.New(w.env.XPGoldDB):Load():Start(true)
+    gold = reload.ns.UI.windows.gold
+    equal(gold.lootHeaderLabel:GetText(), "[+] " .. reload.ns.L.LOOT_QUALITY_HEADER .. " (6)")
+    equal(gold.lootHeaderValue:GetText(), reload.ns.Utils.Currency(175))
+    gold.lootToggle.scripts.OnClick(gold.lootToggle, "LeftButton")
+    equal(gold.lootHeaderLabel:GetText(), "[-] " .. reload.ns.L.LOOT_QUALITY_HEADER)
+    equal(gold.lootHeaderValue:IsShown(), false)
+    equal(gold.q1Label:IsShown(), false)
+    equal(gold.q2Label:IsShown(), true)
+    equal(gold.dividers.lootHeader:IsShown(), true)
 end)
 
 test("goldframe context menu controls and persists individual rows", function()
     local w = Mock.New(nil, { locale = "deDE" }):Load():Start()
     local gold = w.ns.UI.windows.gold
     gold.scripts.OnMouseUp(gold, "RightButton")
-    local menu, choices = w.contextMenu, {}
+    local menu, choices = w.contextMenu.buttons[4], {}
     equal(#menu.checkboxes, 16)
     for index, name in ipairs(w.ns.Constants.GoldDisplayRows) do
         local entry = menu.checkboxes[index]
@@ -1166,7 +1640,7 @@ test("goldframe context menu controls and persists individual rows", function()
     equal(titles[1], w.ns.L.GOLD_SESSION_HEADER)
     equal(titles[2], w.ns.L.LOOT_QUALITY_HEADER)
     equal(titles[3], w.ns.L.GOLD_LIFETIME_HEADER)
-    equal(choices.q2.text, gold.q2Label:GetText())
+    equal(choices.q2.text .. " (0)", gold.q2Label:GetText())
     local initialHeight = gold:GetHeight()
     for quality = 0, 5 do
         local entry = choices["q" .. quality]
@@ -1180,7 +1654,7 @@ test("goldframe context menu controls and persists individual rows", function()
     equal(gold:GetHeight(), initialHeight - 7 * (w.ns.Database.GetSetting("goldFontSize") + 8))
     choices.character.onSelect(choices.character.value)
     equal(gold.characterValue:IsShown(), false)
-    equal(select(3, gold.farmDurationLabel:GetPoint()), -10)
+    equal(select(3, gold.farmDurationLabel:GetPoint()), -10 - (w.ns.Database.GetSetting("goldFontSize") + 8))
     w.money = 1100; w:Fire("PLAYER_MONEY")
     equal(w.env.XPGoldDB.session.moneyCopper, 100)
     local reload = Mock.New(w.env.XPGoldDB, { locale = "deDE" }):Load():Start(true)
@@ -1189,7 +1663,7 @@ test("goldframe context menu controls and persists individual rows", function()
     equal(restored.lootHeaderLabel:IsShown(), false)
     equal(restored.q2Value:IsShown(), false)
     restored.scripts.OnMouseUp(restored, "RightButton")
-    for _, entry in ipairs(reload.contextMenu.checkboxes) do
+    for _, entry in ipairs(reload.contextMenu.buttons[4].checkboxes) do
         if entry.value == "goldRow_q2" then
             equal(entry.isSelected(entry.value), false)
             entry.onSelect(entry.value)
@@ -1199,13 +1673,13 @@ test("goldframe context menu controls and persists individual rows", function()
     equal(restored.lootHeaderLabel:IsShown(), true)
     equal(restored.dividers.lootHeader:IsShown(), true)
     equal(restored.q1Label:IsShown(), false)
-    for _, entry in ipairs(reload.contextMenu.checkboxes) do
+    for _, entry in ipairs(reload.contextMenu.buttons[4].checkboxes) do
         if entry.isSelected(entry.value) then entry.onSelect(entry.value) end
     end
     equal(restored:IsShown(), true)
     equal(restored:GetHeight(), reload.ns.Database.GetSetting("goldFrameHeight"))
     restored.scripts.OnMouseUp(restored, "RightButton")
-    equal(#reload.contextMenu.checkboxes, 16)
+    equal(#reload.contextMenu.buttons[4].checkboxes, 16)
 end)
 
 test("all legacy slash aliases share the central router", function()
@@ -1213,7 +1687,7 @@ test("all legacy slash aliases share the central router", function()
     local slash = w.env.SlashCmdList
     slash.XPGOLDTRACKERXP(); equal(w.ns.UI.windows.xp:IsShown(), false)
     slash.XPGOLDTRACKERGOLD(""); equal(w.ns.UI.windows.gold:IsShown(), false)
-    slash.XPGOLDTRACKEROPTIONS(); equal(w.openedCategory, 1)
+    slash.XPGOLDTRACKEROPTIONS(); equal(w.ns.UI.optionsWindow:IsShown(), true)
     w.money = 1300; slash.XPGOLDTRACKERGOLD("reset")
     equal(w.env.XPGoldDB.session.moneyCopper, 0)
     equal(w.env.XPGoldDB.totals.moneyCopper, 300)

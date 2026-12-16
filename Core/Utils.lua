@@ -48,8 +48,10 @@ function Utils.FormatNumber(value)
 end
 
 function Utils.Currency(value)
-    value = Utils.NonNegative(value, 0)
-    return ns.L.CURRENCY:format(math.floor(value / 10000), math.floor(value / 100) % 100, value % 100)
+    local signed = Utils.Number(value)
+    value = Utils.NonNegative(signed and math.abs(signed), 0)
+    local sign = signed and signed < 0 and value > 0 and "-" or ""
+    return sign .. ns.L.CURRENCY:format(math.floor(value / 10000), math.floor(value / 100) % 100, value % 100)
 end
 
 function Utils.Duration(value)

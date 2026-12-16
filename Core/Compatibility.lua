@@ -101,11 +101,13 @@ function API.GetItemDetails(itemID, itemLink)
         or (type(issecretvalue) == "function" and issecretvalue(link)) or type(link) ~= "string" then
         return vendor, quality, vendor
     end
-    local auctionPrice, tsmPrice
-    if ns.Database.GetSetting("useAuctionator") and API.IsAddonInstalled("Auctionator")
+    local market, prefix = nil, "goldPrice_q" .. quality .. "_"
+    if ns.Database.GetSetting("useAuctionator") and ns.Database.GetSetting(prefix .. "Auctionator")
+        and API.IsAddonInstalled("Auctionator")
         and type(Auctionator) == "table" and type(Auctionator.API) == "table"
         and type(Auctionator.API.v1) == "table" then
-        auctionPrice = numberFrom(Auctionator.API.v1.GetAuctionPriceByItemLink, addonName, link)
+        local price = numberFrom(Auctionator.API.v1.GetAuctionPriceByItemLink, addonName, link)
+        if price and price > 0 then market = price end
     end
     if ns.Database.GetSetting("useTSM") and API.IsAddonInstalled("TradeSkillMaster")
         and type(TSM_API) == "table" and type(TSM_API.ToItemString) == "function"
@@ -113,12 +115,14 @@ function API.GetItemDetails(itemID, itemLink)
         local ok, itemString = pcall(TSM_API.ToItemString, link)
         if ok and not (type(issecretvalue) == "function" and issecretvalue(itemString))
             and type(itemString) == "string" then
-            tsmPrice = numberFrom(TSM_API.GetCustomPriceValue, ns.Database.GetSetting("tsmPriceSource"), itemString)
+            for _, source in ipairs(ns.Constants.TSMPriceSources) do
+                if ns.Database.GetSetting(prefix .. source) then
+                    local price = numberFrom(TSM_API.GetCustomPriceValue, source, itemString)
+                    if price and price > 0 then market = market and math.min(market, price) or price end
+                end
+            end
         end
     end
-    if auctionPrice == 0 then auctionPrice = nil end
-    if tsmPrice == 0 then tsmPrice = nil end
-    local market = auctionPrice and tsmPrice and math.min(auctionPrice, tsmPrice) or auctionPrice or tsmPrice
     return math.max(vendor, market or 0), quality, vendor
 end
 

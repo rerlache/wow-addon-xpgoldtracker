@@ -8,6 +8,7 @@ function UI.Label(parent, text, size)
     label:SetJustifyH("LEFT")
     label:SetWordWrap(false)
     label:SetText(text or "")
+    label.defaultFontPath = label:GetFont()
     if size then
         local path, _, flags = label:GetFont()
         label:SetFont(path, size, flags)
@@ -55,11 +56,16 @@ end
 function UI.ApplyPanel(frame, kind, minimumHeight)
     local db = ns.Database
     local width, fontSize = db.GetSetting(kind .. "FrameWidth"), db.GetSetting(kind .. "FontSize")
+    local fontPath = ns.Constants.FontPaths[db.GetSetting(kind .. "Font")]
     frame:SetSize(width, math.max(minimumHeight, db.GetSetting(kind .. "FrameHeight")))
     frame.background:SetAlpha(1 - db.GetSetting(kind .. "FrameTransparency") / 100)
     for _, label in ipairs(frame.labels) do
         local path, _, flags = label:GetFont()
-        label:SetFont(path, fontSize, flags)
+        path = fontPath or label.defaultFontPath or path
+        if not pcall(label.SetFont, label, path, fontSize, flags) then
+            ns:WarnOnce("FONT_ERROR", path)
+            label:SetFont(label.defaultFontPath, fontSize, flags)
+        end
         label:SetWidth(width - 24)
     end
     return width, fontSize

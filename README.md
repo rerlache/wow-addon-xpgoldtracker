@@ -23,9 +23,10 @@ Forever uses a modern Retail/Midnight-based engine, not Classic Era. This addon 
 - Separate draggable XP and gold windows, created only when needed.
 - XP progress with hourly rate, rested-bonus overlay, session duration, remaining XP, estimated time, and approximate mob kills to the next level.
 - Gold cash income and expenses, hourly rate, and vendor or optional Auctionator/TradeSkillMaster estimates for unsold tracked loot, with session and lifetime totals.
-- GoldFrame with separate farm and lifetime sections, colored loot-quality values, and a right-click menu to select individual rows, reset the session, or open settings.
+- GoldFrame with separate farm and lifetime sections, remaining item counts and values by quality, and a right-click menu for display and pricing options.
 - Total played time and time at the current level when supplied by the client.
 - Blizzard **Options → AddOns** integration with General, XP, and Gold pages.
+- A separate settings window opened from the minimap, GoldFrame, or slash commands without opening the game menu when closed.
 - Draggable minimap button outside the rim: left-click toggles both windows; right-click toggles settings.
 - Per-character settings, counters, positions, and English/German localization.
 
@@ -105,13 +106,21 @@ Completely restart the client after updating the manifest or file layout. For Lu
 | Zone change | Kept | Kept | Kept |
 | **New farm session** / `/xgt reset` | Kept | Reset cash, item loot count/value, expenses, and start time | Kept |
 
-Session duration uses wall-clock time, including loading/reload time. Each hourly rate excludes time and gains while its tracking module is disabled; enabling it does not backfill them. Resetting the farm session first settles any outstanding gold sample into lifetime totals. Poor, bound, bind-on-pickup and quest items use vendor prices. Other items use the lower available Auctionator or TradeSkillMaster regional market price, never below vendor value. Vendor sales replace the tracked estimate with actual cash.
+Session duration uses wall-clock time, including loading/reload time. Each hourly rate excludes time and gains while its tracking module is disabled; enabling it does not backfill them. Resetting the farm session first settles any outstanding gold sample into lifetime totals. Poor, bound, bind-on-pickup and quest items use vendor prices. Other items use the lowest available selected market price, never below vendor value. Vendor sales replace the tracked estimate with actual cash.
 
-The Gold settings page lets you enable each pricing addon independently. An installed addon is enabled by default; a missing addon has a disabled checkbox. When TSM is enabled, its AuctionDB price source can be selected; the default is `DBRegionMarketAvg`. Your selections are retained if an addon is removed and later reinstalled. A pricing API and data for the selected source must be available to supply estimates. Changing these settings revalues tracked holdings when item data is available.
+The GoldFrame menu can stop and resume the farm session independently of lifetime tracking. While stopped, new cash and loot count only toward lifetime totals and session time is paused. Selling previously tracked session items still reduces their session quantity and value, while the proceeds count only toward lifetime cash. The stopped state survives `/reload`; a new login starts a new session. Clearing a stopped session leaves it stopped. The gold tracking module must be enabled to resume.
 
-Loot-quality values describe remaining tracked items from the current farm session, not historical loot counts. They survive `/reload` and reset with the farm session. Older holdings are categorized when item data becomes available; unknown and quality 6 or higher values remain in the total but are not displayed as separate rows.
+The farm-session total is cash income plus the estimated value of remaining tracked loot minus expenses; both it and Gold / Hour can be negative. The lifetime total is cash income minus expenses and does not include estimated item values.
 
-Right-click the GoldFrame to show or hide individual rows, including each quality. Empty section headings are hidden automatically; tracking continues unchanged. These per-character display choices survive reloads and logins. The configured window height remains the minimum height even when rows are hidden.
+The Gold settings page lets you enable each pricing addon independently. An installed addon is enabled by default; a missing addon has a disabled checkbox. In either Gold settings or the GoldFrame's right-click menu, open **Item Prices**, then an item quality to select one or more pricing sources; vendor price is always active. TSM's default is `DBRegionMarketAvg`; `Destroy` is its combined disenchanting, milling and prospecting value. Your selections are retained if an addon is removed and later reinstalled. A pricing API and data for the selected source must be available to supply estimates. Changing these settings revalues tracked holdings when item data is available.
+
+Loot-quality counts and values describe remaining tracked items from the current farm session, not historical loot counts. They survive `/reload` and reset with the farm session. Older holdings are categorized when item data becomes available; unknown and quality 6 or higher values remain in the total but are not displayed as separate rows.
+
+Click **Items** to collapse or expand the quality rows. When collapsed, the header shows the count and value of all remaining tracked items, including hidden, unknown and higher-quality items. The expanded state is saved per character.
+
+Use **Display Info** in Gold settings or the GoldFrame's right-click menu to show or hide individual rows, including each quality. Empty section headings are hidden automatically; tracking continues unchanged. These per-character display choices survive reloads and logins. The configured window height remains the minimum height even when rows are hidden. The standalone settings window can be closed with Escape or its close button; Blizzard's AddOns settings remain available separately.
+
+Hover over settings and their labels for a short explanation.
 
 ## Commands
 
@@ -128,6 +137,8 @@ Right-click the GoldFrame to show or hide individual rows, including each qualit
 The previous `/xgg`, `/xggo`, `/xggxp`, and `/xgggold` commands remain available as aliases, including `/xgggold reset`.
 
 Background transparency is separate from text visibility: **100% means a fully transparent background**, not invisible text. Window height is increased when needed to prevent the selected font size from overlapping rows.
+
+The XP and Gold settings each offer an independent choice of WoW fonts. The default preserves the client's usual font; some alternative fonts may not contain every character.
 
 ## Limitations
 

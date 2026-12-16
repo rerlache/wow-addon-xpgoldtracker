@@ -11,6 +11,25 @@ local sliders = {
     { "FontSize",   "FONT_SIZE" }, { "FrameTransparency", "TRANSPARENCY" },
 }
 
+local function tooltip(target, labelKey)
+    target:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(ns.L[labelKey], 1, 0.82, 0)
+        GameTooltip:AddLine(ns.L[labelKey .. "_TOOLTIP"], 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    target:HookScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
+local function tooltipLabel(parent, anchor, labelKey, width, height)
+    local area = CreateFrame("Frame", nil, parent)
+    area:SetPoint("TOPLEFT", anchor, "TOPLEFT")
+    area:SetSize(width, height)
+    area:EnableMouse(true)
+    tooltip(area, labelKey)
+    return area
+end
+
 local function checkbox(parent, key, labelKey, y, addon)
     local control = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
     control:SetSize(26, 26)
@@ -18,6 +37,8 @@ local function checkbox(parent, key, labelKey, y, addon)
     local label = UI.Label(control, ns.L[labelKey])
     label:SetPoint("LEFT", control, "RIGHT", 4, 0)
     label:SetWidth(480)
+    tooltip(control, labelKey)
+    control.tooltipLabel = tooltipLabel(parent, label, labelKey, 480, 26)
     control:SetScript("OnClick", function(self)
         if not addon or ns.API.IsAddonInstalled(addon) then ns:SetSetting(key, not not self:GetChecked()) end
     end)
@@ -26,28 +47,6 @@ local function checkbox(parent, key, labelKey, y, addon)
         control:SetChecked(available and ns.Database.GetSetting(key))
         if available then control:Enable() else control:Disable() end
         control:SetAlpha(available and 1 or 0.4)
-    end
-    return control
-end
-
-local function tsmSourceDropdown(parent)
-    local control = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
-    control:SetSize(300, 24)
-    control:SetPoint("TOPLEFT", 24, -216)
-    control:Hide()
-    local label = UI.Label(control, ns.L.TSM_PRICE_SOURCE)
-    label:SetPoint("BOTTOMLEFT", control, "TOPLEFT", 0, 2)
-    local function isSelected(source) return ns.Database.GetSetting("tsmPriceSource") == source end
-    local function selectSource(source) ns:SetSetting("tsmPriceSource", source) end
-    control:SetupMenu(function(_, root)
-        for _, source in ipairs(ns.Constants.TSMPriceSources) do
-            root:CreateRadio(source, isSelected, selectSource, source)
-        end
-    end)
-    control.sync = function()
-        local visible = ns.Database.GetSetting("useTSM") and ns.API.IsAddonInstalled("TradeSkillMaster")
-        control:SetShown(visible)
-        if visible then control:OverrideText(ns.Database.GetSetting("tsmPriceSource")) end
     end
     return control
 end
@@ -67,6 +66,8 @@ local function slider(parent, key, labelKey, y, enabledKey)
     track:SetColorTexture(0.25, 0.30, 0.38, 1)
     local label = UI.Label(parent, ns.L[labelKey])
     label:SetPoint("TOPLEFT", 24, y)
+    tooltip(control, labelKey)
+    control.tooltipLabel = tooltipLabel(parent, label, labelKey, 300, 20)
     local value = UI.Label(control)
     value:SetPoint("LEFT", control, "RIGHT", 14, 0)
     local syncing = false
@@ -94,6 +95,47 @@ local function syncPage(page)
     for _, control in ipairs(page.controls) do control.sync() end
 end
 
+local function goldMenu(parent, labelKey, x, builder)
+    local control = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
+    control:SetSize(235, 24)
+    control:SetPoint("TOPLEFT", x, -198)
+    control:SetupMenu(function(_, root) builder(root) end)
+    control:OverrideText(ns.L[labelKey])
+    tooltip(control, labelKey)
+    return control
+end
+
+local function fontDropdown(parent, kind, y, enabledKey)
+    local key = kind .. "Font"
+    local label = UI.Label(parent, ns.L.FONT)
+    label:SetPoint("TOPLEFT", 360, y)
+    local control = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
+    control:SetSize(175, 24)
+    control:SetPoint("TOPLEFT", 360, y - 24)
+    tooltip(control, "FONT")
+    control.tooltipLabel = tooltipLabel(parent, label, "FONT", 175, 20)
+    control:SetupMenu(function(_, root)
+        for _, font in ipairs(ns.Constants.FontChoices) do
+            root:CreateRadio(ns.L[font.label], function(value)
+                return ns.Database.GetSetting(key) == value
+            end, function(value)
+                ns:SetSetting(key, value)
+            end, font.id)
+        end
+    end)
+    control.sync = function()
+        local selected = ns.Database.GetSetting(key)
+        for _, font in ipairs(ns.Constants.FontChoices) do
+            if font.id == selected then control:OverrideText(ns.L[font.label]); break end
+        end
+        local enabled = ns.Database.GetSetting(enabledKey)
+        if enabled then control:Enable() else control:Disable() end
+        control:SetAlpha(enabled and 1 or 0.4)
+        label:SetAlpha(enabled and 1 or 0.4)
+    end
+    return control
+end
+
 local function buildPage(page)
     if page.controls then
         syncPage(page); return
@@ -116,6 +158,7 @@ local function buildPage(page)
         hint:SetWidth(500); hint:SetWordWrap(true)
         local reset = UI.Button(page, ns.L.RESET_GOLD, 200, function() ns:ResetGoldSession() end)
         reset:SetPoint("TOPLEFT", 24, -350)
+        tooltip(reset, "RESET_GOLD")
     else
         local enabledKey = page.kind == "xp" and "enableXPTracking" or "enableGoldTracking"
         local showKey = page.kind == "xp" and "showXPFrame" or "showGoldFrame"
@@ -127,12 +170,15 @@ local function buildPage(page)
         if page.kind == "gold" then
             page.controls[#page.controls + 1] = checkbox(page, "useAuctionator", "USE_AUCTIONATOR", -123, "Auctionator")
             page.controls[#page.controls + 1] = checkbox(page, "useTSM", "USE_TSM", -157, "TradeSkillMaster")
-            page.controls[#page.controls + 1] = tsmSourceDropdown(page)
+            page.displayMenu = goldMenu(page, "DISPLAY_INFO", 24, UI.BuildGoldDisplayMenu)
+            page.priceMenu = goldMenu(page, "PRICE_SOURCES", 270, UI.BuildGoldPriceMenu)
             offset, step, hintY = 115, 62, -503
         end
         for index, entry in ipairs(sliders) do
             page.controls[#page.controls + 1] = slider(page, page.kind .. entry[1], entry[2], -135 - offset - (index - 1) * step, enabledKey)
         end
+        page.fontDropdown = fontDropdown(page, page.kind, -135 - offset, enabledKey)
+        page.controls[#page.controls + 1] = page.fontDropdown
         local hint = UI.Label(page, ns.L.TRANSPARENCY_HINT)
         hint:SetPoint("TOPLEFT", 24, hintY)
         hint:SetWidth(500); hint:SetWordWrap(true)
@@ -140,8 +186,8 @@ local function buildPage(page)
     syncPage(page)
 end
 
-local function makePage(kind, titleKey)
-    local page = CreateFrame("Frame") -- Lightweight shell; controls are lazy.
+local function makePage(kind, titleKey, parent)
+    local page = CreateFrame("Frame", nil, parent) -- Lightweight shell; controls are lazy.
     page:Hide()
     page.kind, page.titleKey = kind, titleKey
     page:SetScript("OnShow", buildPage)
@@ -185,22 +231,84 @@ function UI:OpenOptions()
     end
 end
 
-function UI:ToggleOptions()
-    if SettingsPanel and SettingsPanel:IsShown() then
-        if type(HideUIPanel) == "function" then
-            HideUIPanel(SettingsPanel)
-        else
-            SettingsPanel:Hide()
-        end
-        return
+local optionsWindow, selectedPage
+
+local function selectPage(index)
+    selectedPage = index
+    for pageIndex, page in ipairs(optionsWindow.pages) do
+        page:SetShown(pageIndex == index)
+        if pageIndex == index then syncPage(page) end
     end
-    self:OpenOptions()
+end
+
+local function createOptionsWindow()
+    local frame = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+    frame:Hide()
+    frame:SetSize(720, 610)
+    frame:SetPoint("CENTER")
+    frame:SetFrameStrata("DIALOG")
+    frame:SetClampedToScreen(true)
+    frame:SetMovable(true)
+    frame:EnableMouse(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", frame.StartMoving)
+    frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+    frame:SetBackdrop({
+        bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        edgeSize = 12, insets = { left = 4, right = 4, top = 4, bottom = 4 },
+    })
+    frame:SetBackdropColor(0.06, 0.07, 0.10, 0.98)
+    local title = UI.Label(frame, ns.L.TITLE, 18)
+    title:SetPoint("TOPLEFT", 20, -14)
+    frame.pages, frame.tabs = {}, {}
+    local pageTypes = {
+        { "general", "GENERAL" }, { "xp", "XP_FRAME" }, { "gold", "GOLD_FRAME" },
+    }
+    for index, entry in ipairs(pageTypes) do
+        local pageIndex = index
+        local page = makePage(entry[1], entry[2], frame)
+        page:SetPoint("TOPLEFT", frame, "TOPLEFT", 150, -40)
+        page:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -10, 40)
+        frame.pages[index] = page
+        local tab = UI.Button(frame, ns.L[entry[2]], 125, function() selectPage(pageIndex) end)
+        tab:SetPoint("TOPLEFT", 14, -52 - (index - 1) * 34)
+        frame.tabs[index] = tab
+    end
+    frame.closeButton = UI.Button(frame, ns.L.CLOSE, 100, function() frame:Hide() end)
+    frame.closeButton:SetPoint("BOTTOMRIGHT", -18, 14)
+    RegisterGameMenuEscHandler(GameMenuEscPriority.AddOn, function()
+        if not frame:IsShown() then return false end
+        frame:Hide()
+        return true
+    end)
+    return frame
+end
+
+function UI:OpenAddonOptions()
+    if InCombatLockdown() then
+        ns:Message("COMBAT_OPTIONS"); return
+    end
+    if not optionsWindow then
+        optionsWindow = createOptionsWindow()
+        self.optionsWindow = optionsWindow
+    end
+    optionsWindow:Show()
+    selectPage(selectedPage or 1)
+end
+
+function UI:ToggleOptions()
+    if optionsWindow and optionsWindow:IsShown() then
+        optionsWindow:Hide()
+    else
+        self:OpenAddonOptions()
+    end
 end
 
 ns:RegisterCallback("DATABASE_READY", register)
 ns:RegisterCallback("SAFE_UI_READY", function() if pending then register() end end)
-ns:RegisterCallback("OPEN_OPTIONS", function() UI:OpenOptions() end)
+ns:RegisterCallback("OPEN_OPTIONS", function() UI:OpenAddonOptions() end)
 ns:RegisterCallback("TOGGLE_OPTIONS", function() UI:ToggleOptions() end)
 ns:RegisterCallback("SETTINGS_CHANGED", function()
-    for _, page in ipairs(pages) do if page:IsShown() then syncPage(page) end end
+    for _, page in ipairs(pages) do if page:IsVisible() then syncPage(page) end end
 end)

@@ -63,10 +63,6 @@ function ns:SetSetting(key, value)
 end
 
 local snapshot = {}
-local function combinedValue(cash, items)
-    return ns.Utils.NonNegative(cash + items, 9007199254740991)
-end
-
 function ns:GetSnapshot()
     if not self.Database.IsReady() then return nil end
     local db = self.Database
@@ -78,10 +74,12 @@ function ns:GetSnapshot()
     snapshot.sessionItemsLooted = db.GetData("session", "itemLootCount")
     snapshot.totalItemsLooted = db.GetData("totals", "itemLootCount")
     snapshot.sessionItemQualities = db.GetData("session", "itemQualityValues")
+    snapshot.sessionItemQualityCounts = db.GetData("session", "itemHeldQualityCounts")
     snapshot.sessionItemValue = db.GetData("session", "itemValueCopper")
     snapshot.totalItemValue = db.GetData("totals", "itemValueCopper")
-    snapshot.sessionGoldTotal = combinedValue(snapshot.sessionGold, snapshot.sessionItemValue)
-    snapshot.totalGoldTotal = combinedValue(snapshot.totalGold, snapshot.totalItemValue)
+    snapshot.sessionGoldTotal = math.min(9007199254740991,
+        snapshot.sessionGold - snapshot.sessionSpent + snapshot.sessionItemValue)
+    snapshot.totalGoldTotal = snapshot.totalGold - snapshot.totalSpent
     snapshot.sessionXP = db.GetData("session", "xp")
     snapshot.mobXPAvailable, snapshot.mobXPCount, snapshot.mobXPSum = self.Tracking.GetMobXP()
     snapshot.mobXPEnabled = db.GetSetting("enableXPTracking")

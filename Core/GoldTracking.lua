@@ -121,7 +121,9 @@ function Tracking.TrackMoney()
         local key = delta >= 0 and "moneyCopper" or "moneySpentCopper"
         if delta ~= 0 then
             ns.Database.AddData("totals", key, math.abs(delta))
-            ns.Database.AddData("session", key, math.abs(delta))
+            if ns.Database.IsGoldSessionRunning() then
+                ns.Database.AddData("session", key, math.abs(delta))
+            end
             ns:FireCallback("TRACKING_CHANGED")
         end
         if delta > 0 and merchantOpen then
@@ -233,6 +235,15 @@ function ns:ResetGoldSession()
     self:Message("GOLD_RESET")
 end
 
+function ns:SetGoldSessionRunning(running)
+    if not self.started then
+        self:Message("NOT_READY"); return
+    end
+    Tracking.TrackMoney()
+    if self.Database.SetGoldSessionRunning(running) then
+        self:FireCallback("SESSION_CHANGED")
+    end
+end
 
 ns:RegisterCallback("SETTINGS_CHANGED", function(key)
     if key == "enableGoldTracking" then
@@ -242,7 +253,7 @@ ns:RegisterCallback("SETTINGS_CHANGED", function(key)
         saleExpiryGeneration = saleExpiryGeneration + 1
         Tracking.SetMoneyBaseline()
         Tracking.SetItemBaselines()
-    elseif (key == "useAuctionator" or key == "useTSM" or key == "tsmPriceSource") and ns.started then
+    elseif (key == "useAuctionator" or key == "useTSM" or key:match("^goldPrice_q%d_")) and ns.started then
         revalueTrackedItems()
     end
 end)
