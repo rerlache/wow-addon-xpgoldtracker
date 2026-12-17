@@ -132,9 +132,14 @@ Hover over settings and their labels for a short explanation.
 | `/xgt gold` or `/xgtgold` | Toggle gold window |
 | `/xgt reset` or `/xgtgold reset` | Start a new gold-and-item farm session; XP and lifetime totals are kept |
 | `/xgt debug` | Toggle diagnostic chat output |
+| `/xgt bug` or `/xgt feature` | Open the in-game feedback form for a bug report or feature request |
 | `/xgt help` or `/xgt ?` | Show help |
 
 The previous `/xgg`, `/xggo`, `/xggxp`, and `/xgggold` commands remain available as aliases, including `/xgggold reset`.
+
+### Reporting bugs and requesting features
+
+Use `/xgt bug`, `/xgt feature`, or **Report bug / suggest feature** in the General settings. The form mirrors the GitHub issue templates and creates a prefilled issue link. WoW addons cannot access the internet, so copy the link with Ctrl+C (the form confirms the copy in chat and closes), open it in your browser, then review and submit the issue on GitHub. If your text would make the link longer than 4,000 characters, a notice offers a link to a new issue with only the title, versions, and diagnostics prefilled; paste your text there in the browser. The optional diagnostics add addon and client version, locale, character level and class, and installed pricing addons, but never your character name.
 
 Background transparency is separate from text visibility: **100% means a fully transparent background**, not invisible text. Window height is increased when needed to prevent the selected font size from overlapping rows.
 

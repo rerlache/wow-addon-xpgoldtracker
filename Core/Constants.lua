@@ -42,6 +42,51 @@ ns.Constants = {
         goldFrameTransparency = { default = 100, min = 0, max = 100, step = 1 },
         goldItemsExpanded = { default = true },
     },
+    Feedback = {
+        IssueURL = "https://github.com/rerlache/wow-addon-XPGoldTracker/issues/new",
+        MaxURLLength = 4000,
+        MaxTitleLetters = 120,
+        MaxFieldLetters = 1000,
+        -- Field ids mirror .github/ISSUE_TEMPLATE/*.yml so GitHub pre-fills the issue form.
+        Report = {
+            header = "Diagnostics (generated in game):",
+            addon = "- Addon version: %s",
+            client = "- Client: %s",
+            locale = "- Locale: %s",
+            character = "- Character: level %s %s",
+            pricing = "- Pricing addons: %s",
+            clientFormat = "Forever %s (build %s) — Interface %s",
+            unknown = "unknown",
+            none = "none",
+        },
+        Templates = {
+            bug = {
+                file = "bug_report.yml",
+                titlePrefix = "[Bug]: ",
+                versionField = "addon-version",
+                clientField = "client-version",
+                diagnosticsField = "extra-context",
+                fields = {
+                    { id = "problem", label = "FEEDBACK_BUG_PROBLEM", required = true },
+                    { id = "reproduction", label = "FEEDBACK_BUG_REPRODUCTION", required = true },
+                    { id = "expected", label = "FEEDBACK_BUG_EXPECTED", required = true },
+                    { id = "errors", label = "FEEDBACK_BUG_ERRORS" },
+                    { id = "extra-context", label = "FEEDBACK_BUG_CONTEXT" },
+                },
+            },
+            feature = {
+                file = "feature_request.yml",
+                titlePrefix = "[Feature]: ",
+                diagnosticsField = "context",
+                fields = {
+                    { id = "problem", label = "FEEDBACK_FEATURE_PROBLEM", required = true },
+                    { id = "proposal", label = "FEEDBACK_FEATURE_PROPOSAL", required = true },
+                    { id = "alternatives", label = "FEEDBACK_FEATURE_ALTERNATIVES" },
+                    { id = "context", label = "FEEDBACK_FEATURE_CONTEXT" },
+                },
+            },
+        },
+    },
     CounterKeys = { "kills", "moneyCopper", "moneySpentCopper", "xp", "xpThisLevel", "startingLevel", "itemLootCount" },
     AnchorPoints = {
         TOPLEFT = true,

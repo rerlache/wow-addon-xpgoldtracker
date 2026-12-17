@@ -47,6 +47,31 @@ function API.GetItemCount(itemID)
     return ns.Utils.NonNegative(count)
 end
 
+local function plainString(value)
+    if type(issecretvalue) == "function" and issecretvalue(value) then return nil end
+    if type(value) == "number" then return tostring(value) end
+    return type(value) == "string" and value ~= "" and value or nil
+end
+
+function API.GetAddonVersion()
+    if type(C_AddOns) ~= "table" or type(C_AddOns.GetAddOnMetadata) ~= "function" then return nil end
+    local ok, version = pcall(C_AddOns.GetAddOnMetadata, addonName, "Version")
+    return ok and plainString(version) or nil
+end
+
+function API.GetClientInfo()
+    if type(GetBuildInfo) ~= "function" then return nil end
+    local ok, version, build, _, interface = pcall(GetBuildInfo)
+    if not ok then return nil end
+    return plainString(version), plainString(build), plainString(interface)
+end
+
+function API.GetPlayerClass()
+    if type(UnitClass) ~= "function" then return nil end
+    local ok, _, classFile = pcall(UnitClass, "player")
+    return ok and plainString(classFile) or nil
+end
+
 function API.IsAddonInstalled(name)
     if type(C_AddOns) ~= "table" or type(C_AddOns.GetAddOnInfo) ~= "function" then
         ns:WarnOnce("ADDON_DETECTION_ERROR")

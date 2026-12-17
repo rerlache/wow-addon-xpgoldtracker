@@ -19,6 +19,7 @@
 - Remove the lifetime items-held row and calculate the lifetime total as cash income minus expenses.
 - Open a standalone settings window from addon shortcuts to avoid returning to the game menu on close.
 - Subtract expenses from the farm-session total and hourly rate, displaying negative values when applicable.
+- Add an in-game bug report and feature request form (`/xgt bug`, `/xgt feature`, or General settings) that creates a prefilled GitHub issue link with optional diagnostics.
 
 ## 1.0.0 (2026-12-15)
 

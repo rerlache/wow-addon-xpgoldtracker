@@ -1765,5 +1765,114 @@ test("an unavailable player level is never interpreted as a level-zero baseline"
     equal(w.env.XPGoldDB.session.xpIncomplete, false)
 end)
 
+test("feedback form builds prefilled GitHub issue links from the templates", function()
+    local w = Mock.New(nil, { installedAddons = { TradeSkillMaster = true } }):Load():Start()
+    w.env.SlashCmdList.XPGOLDTRACKER("bug")
+    local dialog = w.ns.UI.feedbackDialog
+    equal(dialog:IsShown(), true)
+    equal(dialog.kind, "bug")
+    dialog.generateButton.scripts.OnClick()
+    equal(dialog.urlBox:GetText(), "")
+    assert(dialog.status:GetText():find(w.ns.L.FEEDBACK_TITLE, 1, true))
+    local inputs = dialog.forms.bug.inputs
+    dialog.titleBox:SetText("Gold wrong")
+    inputs.problem:SetText("A & B")
+    inputs.reproduction:SetText("1. x\n2. y")
+    inputs.expected:SetText("ok")
+    dialog.generateButton.scripts.OnClick()
+    local url = dialog.urlBox:GetText()
+    local prefix = "https://github.com/rerlache/wow-addon-XPGoldTracker/issues/new?template=bug_report.yml"
+        .. "&title=%5BBug%5D%3A+Gold+wrong&addon-version=9.9.9&client-version=Forever+1.60.1+%28build+12345%29"
+    equal(url:sub(1, #prefix), prefix)
+    assert(url:find("&problem=A+%26+B", 1, true))
+    assert(url:find("&reproduction=1.+x%0A2.+y", 1, true))
+    assert(url:find("&extra-context=Diagnostics", 1, true))
+    assert(url:find("WARRIOR", 1, true) and url:find("TradeSkillMaster", 1, true))
+    assert(not url:find("Tester", 1, true), "character name must never be reported")
+    equal(w.focused, dialog.urlBox)
+    dialog.urlBox.scripts.OnTextChanged(dialog.urlBox, true)
+    equal(dialog.urlBox:GetText(), url)
+    dialog.diagnostics:SetChecked(false)
+    dialog.generateButton.scripts.OnClick()
+    equal(dialog.urlBox:GetText():find("extra-context", 1, true), nil)
+
+    dialog.tabs.feature.scripts.OnClick()
+    equal(dialog.kind, "feature")
+    equal(dialog.urlBox:GetText(), "")
+    dialog.forms.feature.inputs.problem:SetText("p")
+    dialog.forms.feature.inputs.proposal:SetText("q")
+    dialog.diagnostics:SetChecked(true)
+    dialog.generateButton.scripts.OnClick()
+    url = dialog.urlBox:GetText()
+    assert(url:find("?template=feature_request.yml&title=%5BFeature%5D%3A+Gold+wrong", 1, true))
+    assert(url:find("&context=Diagnostics", 1, true) and not url:find("addon-version", 1, true))
+
+    local copied = 0
+    for _, message in ipairs(w.messages) do
+        if message:find(w.ns.L.FEEDBACK_COPIED, 1, true) then copied = copied + 1 end
+    end
+    equal(copied, 0)
+    dialog.urlBox.scripts.OnKeyDown(dialog.urlBox, "C")
+    w:Tick(1)
+    equal(dialog:IsShown(), true) -- plain "C" is not a copy shortcut
+    w.env.IsControlKeyDown = function() return true end
+    dialog.urlBox.scripts.OnKeyDown(dialog.urlBox, "C")
+    dialog.urlBox.scripts.OnKeyDown(dialog.urlBox, "C")
+    equal(dialog:IsShown(), true) -- closing waits for the native copy
+    w:Tick(1)
+    equal(dialog:IsShown(), false)
+    for _, message in ipairs(w.messages) do
+        if message:find(w.ns.L.FEEDBACK_COPIED, 1, true) then copied = copied + 1 end
+    end
+    equal(copied, 1)
+end)
+
+test("feedback is available before tracking is ready", function()
+    local w = Mock.New():Load()
+    w.ns.Commands.Route("feature")
+    equal(w.ns.UI.feedbackDialog:IsShown(), true)
+    equal(w.ns.UI.feedbackDialog.kind, "feature")
+end)
+
+test("too-long feedback offers a copyable link to a new issue instead of truncating", function()
+    local w = Mock.New():Load():Start()
+    local limit = w.ns.Constants.Feedback.MaxURLLength
+    local short, shortTooLong = w.ns.Feedback.BuildURL("bug", "Title", { problem = "x" }, false)
+    equal(shortTooLong, false)
+    assert(short:find("&problem=x", 1, true))
+    assert(short:find("+%E2%80%94+Interface", 1, true), "non-ASCII bytes are fully percent-encoded")
+    w.ns.Commands.Route("bug")
+    local dialog = w.ns.UI.feedbackDialog
+    local inputs = dialog.forms.bug.inputs
+    dialog.titleBox:SetText("Long")
+    inputs.problem:SetText(string.rep("ä", 1000))
+    inputs.reproduction:SetText("r")
+    inputs.expected:SetText("e")
+    dialog.generateButton.scripts.OnClick()
+    equal(dialog.urlBox:GetText(), "")
+    equal(dialog.notice:IsShown(), true)
+    assert(dialog.notice.message:GetText():find(tostring(limit), 1, true))
+    local url = dialog.notice.urlBox:GetText()
+    assert(#url <= limit)
+    assert(url:find("?template=bug_report.yml&title=%5BBug%5D%3A+Long&addon-version=9.9.9", 1, true))
+    assert(url:find("&extra-context=Diagnostics", 1, true))
+    equal(url:find("&problem=", 1, true), nil)
+    equal(w.focused, dialog.notice.urlBox)
+    w:PressEscape()
+    equal(dialog.notice:IsShown(), false) -- Escape returns to the form first
+    equal(dialog:IsShown(), true)
+    dialog.generateButton.scripts.OnClick()
+    w.env.IsControlKeyDown = function() return true end
+    dialog.notice.urlBox.scripts.OnKeyDown(dialog.notice.urlBox, "C")
+    w:Tick(1)
+    equal(dialog:IsShown(), false)
+    local copied = false
+    for _, message in ipairs(w.messages) do
+        if message:find(w.ns.L.FEEDBACK_COPIED_EMPTY, 1, true) then copied = true end
+    end
+    equal(copied, true)
+    w.ns.Commands.Route("bug")
+    equal(dialog.notice:IsShown(), false)
+end)
 io.write(string.format("\n%d passed, %d failed (%s)\n", passed, failed, _VERSION))
 if failed > 0 then error("Regression tests failed") end

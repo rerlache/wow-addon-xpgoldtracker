@@ -57,7 +57,13 @@ function Mock.New(saved, options)
     }
     env.C_AddOns = {
         GetAddOnInfo = function(name) return world.installedAddons[name] and name or nil end,
+        GetAddOnMetadata = function(name, field)
+            if name == "XPGoldTracker" and field == "Version" then return world.addonVersion end
+        end,
     }
+    world.addonVersion = "9.9.9"
+    env.GetBuildInfo = function() return "1.60.1", "12345", "Dec 1 2026", 16001 end
+    env.UnitClass = function() return "Krieger", "WARRIOR", 1 end
     env.LOOT_ITEM_SELF = "You receive loot: %s."
     env.LOOT_ITEM_SELF_MULTIPLE = "You receive loot: %sx%d."
     env.LOOT_ITEM_PUSHED_SELF = "You receive item: %s."
@@ -209,7 +215,12 @@ function Mock.New(saved, options)
         "SetWordWrap", "SetTextColor", "SetOwner", "AddLine",
         "SetNormalTexture", "SetHighlightTexture", "SetFrameStrata", "SetDrawLayer",
         "SetStatusBarTexture", "SetStatusBarColor", "SetTitle", "SetPortraitToAsset",
+        "SetMultiLine", "SetMaxLetters", "SetScrollChild",
     }) do methods[name] = noop end
+    function methods:SetFocus() world.focused = self end
+    function methods:SetFrameLevel(level) self.frameLevel = level end
+    function methods:GetFrameLevel() return self.frameLevel or 1 end
+    function methods:HighlightText() self.highlighted = true end
     local function create(kind, name, parent)
         local frame = setmetatable({
             kind = kind,

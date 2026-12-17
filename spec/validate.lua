@@ -4,8 +4,9 @@ local io, loadfile = io, loadfile
 local expected = {
     "Locales/enUS.lua", "Locales/deDE.lua", "Core/Constants.lua", "Core/Utils.lua",
     "Core/Init.lua", "Core/Compatibility.lua", "Core/Database.lua", "Core/XPTracking.lua", "Core/GoldTracking.lua",
-    "Core/PlayedTime.lua", "Core/Events.lua", "Core/SlashCommands.lua",
+    "Core/PlayedTime.lua", "Core/Events.lua", "Core/Feedback.lua", "Core/SlashCommands.lua",
     "UI/Widgets.lua", "UI/MinimapButton.lua", "UI/Settings.lua", "UI/GoldFrame.lua", "UI/XPFrame.lua",
+    "UI/FeedbackDialog.lua",
 }
 local files, metadata, seen = {}, {}, {}
 for line in io.lines("XPGoldTracker.toc") do

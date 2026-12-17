@@ -5,6 +5,9 @@ local function route(message)
     if command == "help" or command == "?" then
         ns:Message("HELP"); return
     end
+    if command == "bug" or command == "feature" then
+        ns.Feedback.Open(command); return
+    end
     if not ns.Database.IsReady() then
         ns:Message("NOT_READY"); return
     end

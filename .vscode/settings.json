@@ -78,7 +78,10 @@
         "COMBATLOG_XPGAIN_EXHAUSTION5",
         "COMBATLOG_XPGAIN_EXHAUSTION5_GROUP",
         "COMBATLOG_XPGAIN_EXHAUSTION5_RAID",
-        "NUM_BAG_SLOTS"
+        "NUM_BAG_SLOTS",
+        "ScrollingEdit_OnCursorChanged",
+        "ScrollingEdit_OnUpdate",
+        "ScrollingEdit_OnTextChanged"
     ],
     "chat.tools.terminal.autoApprove": {
         "Get-Command": true,

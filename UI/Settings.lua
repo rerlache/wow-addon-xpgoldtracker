@@ -159,6 +159,10 @@ local function buildPage(page)
         local reset = UI.Button(page, ns.L.RESET_GOLD, 200, function() ns:ResetGoldSession() end)
         reset:SetPoint("TOPLEFT", 24, -350)
         tooltip(reset, "RESET_GOLD")
+        local feedback = UI.Button(page, ns.L.FEEDBACK_BUTTON, 220, function() UI:OpenFeedback("bug") end)
+        feedback:SetPoint("TOPLEFT", 240, -350)
+        tooltip(feedback, "FEEDBACK_BUTTON")
+        page.feedbackButton = feedback
     else
         local enabledKey = page.kind == "xp" and "enableXPTracking" or "enableGoldTracking"
         local showKey = page.kind == "xp" and "showXPFrame" or "showGoldFrame"
