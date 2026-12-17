@@ -17,6 +17,7 @@ From the repository root, install or make available Lua 5.1 and Luacheck, then r
 - `lua5.1 spec/validate.lua` — checks the TOC, load order, Lua syntax, namespace, and Core/UI boundaries.
 - `lua5.1 spec/run.lua` — runs the isolated regression suite.
 - `luacheck Core UI Locales spec` — checks Lua style and diagnostics.
+- `pwsh -File spec/package.ps1` — checks stable and pre-release archives and rejects invalid tags.
 
 The tests do not replace an in-game test in Forever. If you cannot test in game, say so in the pull request.
 
@@ -60,7 +61,7 @@ The release workflow rejects lightweight tags and unsupported tag formats, extra
 
 ### Pre-releases
 
-Annotated `vMAJOR.MINOR.PATCH-alpha`, `-beta`, or `-rc` tags (optionally numbered, for example `v1.1.0-rc.2`) run the same validation and tests but only create a GitHub pre-release with the `XPGoldTracker-<version>-<suffix>.zip` archive. They never upload to CurseForge and do not require `CF_API_TOKEN`. The base version must still match the TOC `## Version` (which stays `MAJOR.MINOR.PATCH`) and the top changelog entry.
+Annotated `vMAJOR.MINOR.PATCH-alpha`, `-beta`, or `-rc` tags (optionally numbered, for example `v1.1.0-rc.2`) run the same validation and tests but only create a GitHub pre-release with the `XPGoldTracker-<version>-<suffix>.zip` archive. They never upload to CurseForge and do not require `CF_API_TOKEN`. The base version must still match the source TOC `## Version` (which stays `MAJOR.MINOR.PATCH`) and the top changelog entry. Only the TOC inside the pre-release archive contains the full version suffix. To build that archive locally, use `pwsh -File scripts/Package.ps1 -PrereleaseTag v1.1.0-alpha.1`, replacing the tag with one matching the source TOC.
 
 After a stable `vMAJOR.MINOR.PATCH` release has been published successfully, the workflow deletes that version's pre-releases and their tags (for example `v1.1.0-alpha.1` and `v1.1.0-rc.2` when `v1.1.0` is released). Other versions are untouched. Cleanup problems only produce warnings and never fail the release; run `git fetch --prune --prune-tags` to remove the deleted tags locally.
 

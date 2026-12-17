@@ -157,7 +157,7 @@ function Tracking.ItemDataLoaded(itemID, success)
 end
 
 function Tracking.RequestPendingItemData()
-    local ids = {}
+    local ids, valuations = {}, {}
     for _, itemID in ipairs(ns.Database.GetPendingQualityIDs()) do ids[itemID] = true end
     for _, itemID in ipairs(ns.Database.GetTrackedItemIDs()) do
         local _, _, _, vendorPrice, quality = ns.Database.GetTrackedItem("totals", itemID)
@@ -166,14 +166,16 @@ function Tracking.RequestPendingItemData()
 
     for itemID in pairs(ids) do
         local price, quality, vendorPrice = ns.API.GetItemDetails(itemID, pendingBagValuation[itemID])
-        if price ~= nil then ns.Database.SetItemPrice(itemID, price, vendorPrice) end
-        if quality ~= nil then ns.Database.ResolveItemQuality(itemID, quality) end
+        valuations[#valuations + 1] = {
+            itemID = itemID, price = price, quality = quality, vendorPrice = vendorPrice,
+        }
         if price == nil or quality == nil then ns.API.RequestItemData(itemID) end
     end
+    ns.Database.SetItemValuations(valuations)
 end
 
 local function revalueTrackedItems()
-    local changed = false
+    local valuations = {}
     for _, itemID in ipairs(ns.Database.GetTrackedItemIDs()) do
         local price, quality, vendorPrice = ns.API.GetItemDetails(itemID, pendingBagValuation[itemID])
         if price == nil then
@@ -181,10 +183,11 @@ local function revalueTrackedItems()
             price = vendorPrice
             ns.API.RequestItemData(itemID)
         end
-        if price ~= nil and ns.Database.SetItemPrice(itemID, price, vendorPrice) then changed = true end
-        if quality ~= nil and ns.Database.ResolveItemQuality(itemID, quality) then changed = true end
+        valuations[#valuations + 1] = {
+            itemID = itemID, price = price, quality = quality, vendorPrice = vendorPrice,
+        }
     end
-    if changed then ns:FireCallback("TRACKING_CHANGED") end
+    if ns.Database.SetItemValuations(valuations) then ns:FireCallback("TRACKING_CHANGED") end
 end
 ns:RegisterCallback("WORLD_READY", revalueTrackedItems)
 

@@ -65,6 +65,10 @@ jobs:
           lua5.1 spec/run.lua
           luacheck Core UI Locales spec
 
+      - name: Test release packaging
+        shell: pwsh
+        run: ./spec/package.ps1
+
       - name: Publish to CurseForge and create GitHub Release
         if: steps.kind.outputs.prerelease == 'false'
         uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # BigWigs Packager v2.7.0
@@ -79,10 +83,8 @@ jobs:
         id: package
         shell: pwsh
         run: |
-          $zip = ./scripts/Package.ps1
-          $target = Join-Path (Split-Path $zip) ('XPGoldTracker-' + $env:GITHUB_REF_NAME.TrimStart('v') + '.zip')
-          Move-Item -LiteralPath $zip -Destination $target
-          "archive=$target" >> $env:GITHUB_OUTPUT
+          $zip = ./scripts/Package.ps1 -PrereleaseTag $env:GITHUB_REF_NAME
+          "archive=$zip" >> $env:GITHUB_OUTPUT
 
       - name: Create GitHub pre-release
         if: steps.kind.outputs.prerelease == 'true'

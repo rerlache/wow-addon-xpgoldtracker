@@ -146,6 +146,66 @@ test("market valuation uses conservative prices and vendor floors", function()
     equal(w.ns.API.GetItemDetails(id), 200)
 end)
 
+test("batched item revaluation matches sequential updates, including invalid products", function()
+    local function prepare()
+        local w = Mock.New():Load():Start()
+        local db = w.ns.Database
+        db.AddItemLoot(1901, 2, 50, 2, 20)
+        db.AddItemLoot(1902, 3, nil, nil, nil)
+        db.AddItemLoot(1903, 2, 10, 3, 5)
+        w.ns:SetGoldSessionRunning(false)
+        db.AddItemLoot(1904, 1, 40, 2, 10)
+        return w
+    end
+    local sequential, batch = prepare(), prepare()
+    local updates = {
+        { itemID = 1901, price = 70, quality = 4, vendorPrice = 30 },
+        { itemID = 1902, price = 0, quality = 1, vendorPrice = 0 },
+        { itemID = 1903, price = 9007199254740991, quality = 7 },
+        { itemID = 1904, price = 80, quality = 2, vendorPrice = 20 },
+        { itemID = 1901, price = 90, quality = 3 },
+        { itemID = 9999, price = 10, quality = 3 },
+    }
+    local expectedChanged = false
+    for _, update in ipairs(updates) do
+        if update.price ~= nil and sequential.ns.Database.SetItemPrice(update.itemID, update.price, update.vendorPrice) then
+            expectedChanged = true
+        end
+        if update.quality ~= nil and sequential.ns.Database.ResolveItemQuality(update.itemID, update.quality) then
+            expectedChanged = true
+        end
+    end
+    equal(batch.ns.Database.SetItemValuations(updates), expectedChanged)
+    for _, name in ipairs({ "session", "totals" }) do
+        local left, right = sequential.ns.Database, batch.ns.Database
+        equal(left.GetData(name, "itemValueCopper"), right.GetData(name, "itemValueCopper"))
+        for _, field in ipairs({ "itemQualityValues", "itemHeldQualityCounts" }) do
+            for _, quality in ipairs({ "unknown", 0, 1, 2, 3, 4, 5, 6, 7 }) do
+                equal(left.GetData(name, field)[quality], right.GetData(name, field)[quality])
+            end
+        end
+        for id = 1901, 1904 do
+            local a, b = { left.GetTrackedItem(name, id) }, { right.GetTrackedItem(name, id) }
+            for index = 1, 5 do equal(a[index], b[index]) end
+        end
+    end
+    equal(batch.ns.Database.GetData("session", "itemQualityCounts")[1], 3)
+    equal(batch.ns.Database.SetItemValuations({ { itemID = 1901, price = 90, quality = 3 } }), true)
+end)
+
+test("pending item resolution updates available items and requests unavailable data", function()
+    local w = Mock.New():Load():Start()
+    w.ns.Database.AddItemLoot(1911, 2, nil, nil, nil)
+    w.ns.Database.AddItemLoot(1912, 1, nil, nil, nil)
+    w.items[1911] = { name = "Ore", link = "|Hitem:1911:0|h[Ore]|h", quality = 2, sellPrice = 25 }
+    w.ns.Tracking.RequestPendingItemData()
+    equal(w.ns:GetSnapshot().sessionItemValue, 50)
+    equal(w.ns:GetSnapshot().sessionItemQualities[2], 50)
+    equal(w.ns.Database.GetData("session", "itemQualityCounts")[2], 2)
+    equal(w.ns.Database.GetData("session", "itemQualityCounts").unknown, 1)
+    equal(w.itemRequests[#w.itemRequests], 1912)
+end)
+
 test("vendor reconciliation uses vendor proceeds when holdings use market value", function()
     local w = Mock.New(nil, { installedAddons = { Auctionator = true } }):Load():Start()
     local id, link = 1901, "|Hitem:1901:0|h[Ore]|h"
@@ -1771,6 +1831,7 @@ test("feedback form builds prefilled GitHub issue links from the templates", fun
     local dialog = w.ns.UI.feedbackDialog
     equal(dialog:IsShown(), true)
     equal(dialog.kind, "bug")
+    equal(dialog.privacy:GetText(), w.ns.L.FEEDBACK_PRIVACY)
     dialog.generateButton.scripts.OnClick()
     equal(dialog.urlBox:GetText(), "")
     assert(dialog.status:GetText():find(w.ns.L.FEEDBACK_TITLE, 1, true))
@@ -1794,6 +1855,7 @@ test("feedback form builds prefilled GitHub issue links from the templates", fun
     equal(dialog.urlBox:GetText(), url)
     dialog.diagnostics:SetChecked(false)
     dialog.generateButton.scripts.OnClick()
+    assert(dialog.urlBox:GetText():find("&addon-version=9.9.9&client-version=", 1, true))
     equal(dialog.urlBox:GetText():find("extra-context", 1, true), nil)
 
     dialog.tabs.feature.scripts.OnClick()
@@ -1825,6 +1887,21 @@ test("feedback form builds prefilled GitHub issue links from the templates", fun
         if message:find(w.ns.L.FEEDBACK_COPIED, 1, true) then copied = copied + 1 end
     end
     equal(copied, 1)
+end)
+
+test("feedback privacy notice is localized", function()
+    local w = Mock.New(nil, { locale = "deDE" }):Load():Start()
+    w.ns.Commands.Route("bug")
+    equal(w.ns.UI.feedbackDialog.privacy:GetText(), w.ns.L.FEEDBACK_PRIVACY)
+    assert(w.ns.L.FEEDBACK_PRIVACY:find("öffentlich", 1, true))
+end)
+
+test("bug feedback includes the packaged pre-release version even without diagnostics", function()
+    local w = Mock.New():Load():Start()
+    w.addonVersion = "1.1.0-alpha.2"
+    local url = w.ns.Feedback.BuildURL("bug", "Title", { problem = "example" }, false)
+    assert(url:find("&addon-version=1.1.0-alpha.2&client-version=", 1, true))
+    equal(url:find("Diagnostics", 1, true), nil)
 end)
 
 test("feedback is available before tracking is ready", function()

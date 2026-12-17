@@ -316,7 +316,17 @@ function Database.AddItemLoot(itemID, quantity, unitPrice, quality, vendorPrice)
     return true
 end
 
-function Database.ResolveItemQuality(itemID, quality)
+local function updateItemValue(values, name, dirty, item)
+    -- Invalid products must be removed immediately, before later updates can find the item.
+    if dirty and U.NonNegative(item.count * item.unitPrice) then
+        dirty[name] = true
+    else
+        setItemValue(values)
+        if dirty then dirty[name] = nil end
+    end
+end
+
+local function resolveItemQuality(itemID, quality, dirty)
     if not ready then return false end
     itemID, quality = U.NonNegative(itemID), U.NonNegative(quality)
     if not itemID or not quality or quality > 7 then return false end
@@ -326,7 +336,7 @@ function Database.ResolveItemQuality(itemID, quality)
         local item = db[name].itemHoldings[itemID]
         if item and item.quality ~= quality then
             item.quality = quality
-            setItemValue(db[name])
+            updateItemValue(db[name], name, dirty, item)
             changed = true
         end
     end
@@ -339,26 +349,56 @@ function Database.ResolveItemQuality(itemID, quality)
     return changed or amount > 0
 end
 
+function Database.ResolveItemQuality(itemID, quality)
+    return resolveItemQuality(itemID, quality)
+end
+
 function Database.GetPendingQualityIDs()
     local ids = {}
     if ready then for itemID in pairs(db.session.itemQualityPending) do ids[#ids + 1] = itemID end end
     return ids
 end
 
-function Database.SetItemPrice(itemID, unitPrice, vendorPrice)
+local function setItemPrice(itemID, unitPrice, vendorPrice, dirty)
     if not ready then return false end
     itemID, unitPrice = U.NonNegative(itemID), U.NonNegative(unitPrice)
     if not itemID or not unitPrice then return false end
+    local hasVendorPrice = vendorPrice ~= nil
+    if hasVendorPrice then vendorPrice = U.NonNegative(vendorPrice) end
     local found = false
     for _, name in ipairs({ "session", "totals" }) do
         local item = db[name].itemHoldings[itemID]
         if item then
-            item.unitPrice, item.priceKnown = unitPrice, true
-            if vendorPrice ~= nil then item.vendorPrice = U.NonNegative(vendorPrice) end
-            setItemValue(db[name]); found = true
+            if item.unitPrice ~= unitPrice or item.priceKnown ~= true
+                or (hasVendorPrice and item.vendorPrice ~= vendorPrice) then
+                item.unitPrice, item.priceKnown = unitPrice, true
+                if hasVendorPrice then item.vendorPrice = vendorPrice end
+                updateItemValue(db[name], name, dirty, item)
+            end
+            found = true
         end
     end
     return found
+end
+
+function Database.SetItemPrice(itemID, unitPrice, vendorPrice)
+    return setItemPrice(itemID, unitPrice, vendorPrice)
+end
+
+function Database.SetItemValuations(valuations)
+    local dirty, changed = {}, false
+    for _, valuation in ipairs(valuations) do
+        if valuation.price ~= nil and setItemPrice(valuation.itemID, valuation.price, valuation.vendorPrice, dirty) then
+            changed = true
+        end
+        if valuation.quality ~= nil and resolveItemQuality(valuation.itemID, valuation.quality, dirty) then
+            changed = true
+        end
+    end
+    for _, name in ipairs({ "session", "totals" }) do
+        if dirty[name] then setItemValue(db[name]) end
+    end
+    return changed
 end
 
 function Database.GetTrackedItem(name, itemID)

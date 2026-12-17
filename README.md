@@ -34,7 +34,7 @@ Upgrading from **XPGoldGained**? Your saved data is not transferred automaticall
 
 - **Click through frames:** lock a frame in its settings or right-click menu. Locked frames let clicks pass through; hold Alt (configurable under General settings) to move them or open their menu.
 - **Session:** `/reload` keeps your session; logging in again starts a new one.
-- **Feedback:** `/xgt bug` creates a prefilled GitHub link. Copy it with Ctrl+C and open it in your browser.
+- **Feedback:** `/xgt bug` creates a prefilled GitHub link. Copy it with Ctrl+C and open it in your browser. Check your text for private information before submitting the public issue; bug reports include addon and client versions even when diagnostics are disabled.
 
 ## Links
 
