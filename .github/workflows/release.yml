@@ -18,6 +18,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      # actions/checkout rewrites the pushed tag as a lightweight ref (actions/checkout#290); restore the annotated tag.
+      - name: Fetch annotated tag
+        shell: bash
+        run: git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
+
       # Stable vX.Y.Z tags publish to CurseForge; -alpha/-beta/-rc tags only create a GitHub pre-release.
       - name: Classify release tag
         id: kind
