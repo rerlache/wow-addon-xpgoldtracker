@@ -43,7 +43,8 @@ local function create()
     icon:SetTexture(ns.Constants.Icon)
     icon:SetSize(20, 20)
     icon:SetPoint("CENTER")
-    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    -- The square addon artwork has no alpha channel; round it to fit inside the tracking border.
+    if icon.SetMask then icon:SetMask("Interface\\CharacterFrame\\TempPortraitAlphaMask") end
     local border = button:CreateTexture(nil, "OVERLAY")
     border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
     border:SetSize(54, 54)

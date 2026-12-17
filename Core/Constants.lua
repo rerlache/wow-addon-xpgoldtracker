@@ -3,7 +3,7 @@ local addonName, ns = ...
 ns.Constants = {
     SchemaVersion = 8,
     MaxTrackedItemTypes = 500,
-    Icon = "Interface\\Icons\\INV_Misc_Coin_01",
+    Icon = ("Interface\\AddOns\\%s\\Media\\XPGoldTracker"):format(addonName),
     MinimapRadius = 104,
     FontChoices = {
         { id = "default", label = "FONT_DEFAULT" },

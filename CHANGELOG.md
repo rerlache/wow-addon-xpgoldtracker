@@ -21,6 +21,7 @@
 - Subtract expenses from the farm-session total and hourly rate, displaying negative values when applicable.
 - Add an in-game bug report and feature request form (`/xgt bug`, `/xgt feature`, or General settings) that creates a prefilled GitHub issue link with optional diagnostics.
 - Let locked XP and Gold frames pass mouse clicks through to the game world, with a configurable click-through mode and shared modifier key; lock frames from their settings or right-click menu.
+- Show the addon artwork in the AddOn list and on the minimap button, and list the addon under the User Interface category.
 
 ## 1.0.0 (2026-12-15)
 

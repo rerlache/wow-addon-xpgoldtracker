@@ -29,6 +29,11 @@ assert(metadata.Title == "XPGoldTracker" and metadata["Title-deDE"] == "XPGoldTr
 assert(metadata.SavedVariablesPerCharacter == "XPGoldDB", "Character data scope changed")
 assert(metadata.OptionalDeps == "Auctionator, TradeSkillMaster", "Pricing addon dependencies missing")
 assert(metadata["X-Curse-Project-ID"] ~= "999999", "Remove the placeholder project ID")
+local iconPath = assert(metadata.IconTexture, "Missing IconTexture"):match("^Interface\\AddOns\\XPGoldTracker\\(.+)$")
+assert(iconPath and not iconPath:find("%."), "IconTexture must point into the addon folder without an extension")
+local iconFile = io.open(iconPath:gsub("\\", "/") .. ".tga", "rb")
+assert(iconFile, "IconTexture file is missing: " .. iconPath .. ".tga")
+iconFile:close()
 assert(#files == #expected, "Unexpected number of runtime files")
 for index, path in ipairs(files) do
     assert(path == expected[index], "Unexpected load order: " .. path)
