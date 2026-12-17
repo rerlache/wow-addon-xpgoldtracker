@@ -17,15 +17,13 @@ ForEach-Object { $_.Trim() -replace '\\', '/' }
 $files += Get-ChildItem -LiteralPath (Join-Path $repo 'Media') -File |
 Where-Object { $_.Extension -in '.tga', '.blp', '.ttf' } |
 ForEach-Object { 'Media/' + $_.Name }
-$files += Get-ChildItem -LiteralPath (Join-Path $repo 'Assets') -Filter '*.png' -File |
-ForEach-Object { 'Assets/' + $_.Name }
 if (($files | Select-Object -Unique).Count -ne $files.Count) { throw 'Duplicate package entry.' }
 
 $stage = Join-Path ([System.IO.Path]::GetTempPath()) ('xpgold-package-' + [guid]::NewGuid().ToString('N'))
 $addon = Join-Path $stage 'XPGoldTracker'
 try {
     foreach ($file in $files) {
-        if ($file -notmatch '^([A-Za-z0-9_/-]+\.(lua|toc|md|png|tga|blp|ttf)|LICENSE)$' -or $file.Contains('..')) {
+        if ($file -notmatch '^([A-Za-z0-9_/-]+\.(lua|toc|md|tga|blp|ttf)|LICENSE)$' -or $file.Contains('..')) {
             throw "Unsafe package entry: $file"
         }
         $source = Join-Path $repo $file

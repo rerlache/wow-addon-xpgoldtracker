@@ -50,6 +50,7 @@ Build an installable archive locally with `pwsh -File scripts/Package.ps1`. It u
 7. Check potentially secret values before arithmetic, comparisons, formatting, or string processing. Do not call protected spell/item actions directly from click handlers.
 8. Run the validation, test, and lint commands above. Include in-game test notes, results, and screenshots when relevant.
 9. Use the repository's [pull request template](.github/pull_request_template.md) and link the related issue.
+10. Document user-facing changes in both READMEs: [.github/README.md](.github/README.md) is the full guide with screenshots shown on GitHub; the root `README.md` is a short, image-free summary shipped in the addon archive. Keep commands and installation steps consistent between them.
 
 ## Release notes
 

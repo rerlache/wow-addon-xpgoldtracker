@@ -9,6 +9,8 @@ ignore:
   - .luacheckrc
   - .pkgmeta
   - .release-notes.md
+  - Assets
+  - CONTRIBUTING.md
   - dist
   - Helpers
   - scripts

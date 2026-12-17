@@ -47,6 +47,10 @@ Maintain strict separation of concerns across these directories:
 - **Third-Party `Libs/` & Existing Assets/Tests:**
   - Never modify files inside `Libs/`.
   - If the repository includes `Assets/` (docs/README media) or `spec/` (automated tests), keep `Assets/` out of the `.toc` and update `spec/` tests whenever changing `Core/` logic.
+- **Documentation (two READMEs):**
+  - `.github/README.md` is the full guide with screenshots shown on GitHub; the root `README.md` is a short, image-free summary shipped in the addon archive.
+  - Whenever a change affects users (features, commands, settings, installation, or behavior), update `.github/README.md` and, if the change touches anything summarized there, the root `README.md` too. Keep commands and installation steps consistent between both.
+  - Never add images or relative links to `Assets/` in the root `README.md`; links in `.github/README.md` must be relative to `.github/` (e.g., `../Assets/...`).
 
 ## 3. `.toc` Synchronization Rules
 
