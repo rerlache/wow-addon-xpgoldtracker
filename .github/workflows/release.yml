@@ -18,18 +18,34 @@ jobs:
         with:
           fetch-depth: 0
 
+      # Stable vX.Y.Z tags publish to CurseForge; -alpha/-beta/-rc tags only create a GitHub pre-release.
+      - name: Classify release tag
+        id: kind
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-(alpha|beta|rc)(\.[0-9]+)?$ ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Unsupported release tag '$GITHUB_REF_NAME'. Use vX.Y.Z or vX.Y.Z-alpha|beta|rc[.N]."
+            exit 1
+          fi
+
       - name: Validate release metadata and CurseForge configuration
         shell: pwsh
         env:
           RELEASE_TAG: ${{ github.ref_name }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          PRERELEASE: ${{ steps.kind.outputs.prerelease }}
         run: |
-          ./scripts/PrepareRelease.ps1 -Tag $env:RELEASE_TAG
+          $prerelease = $env:PRERELEASE -eq 'true'
+          ./scripts/PrepareRelease.ps1 -Tag $env:RELEASE_TAG -AllowPrerelease:$prerelease
           $tagObjectType = git cat-file -t "refs/tags/$env:RELEASE_TAG"
           if ($LASTEXITCODE -ne 0 -or $tagObjectType.Trim() -ne 'tag') {
               throw 'Use an annotated Git tag (git tag -a) for releases.'
           }
-          if ([string]::IsNullOrWhiteSpace($env:CF_API_TOKEN)) {
+          if (-not $prerelease -and [string]::IsNullOrWhiteSpace($env:CF_API_TOKEN)) {
               throw 'Set the CF_API_TOKEN Actions secret before publishing a release.'
           }
 
@@ -45,9 +61,31 @@ jobs:
           luacheck Core UI Locales spec
 
       - name: Publish to CurseForge and create GitHub Release
+        if: steps.kind.outputs.prerelease == 'false'
         uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # BigWigs Packager v2.7.0
         with:
           args: -g forever
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           GH_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build pre-release archive
+        if: steps.kind.outputs.prerelease == 'true'
+        id: package
+        shell: pwsh
+        run: |
+          $zip = ./scripts/Package.ps1
+          $target = Join-Path (Split-Path $zip) ('XPGoldTracker-' + $env:GITHUB_REF_NAME.TrimStart('v') + '.zip')
+          Move-Item -LiteralPath $zip -Destination $target
+          "archive=$target" >> $env:GITHUB_OUTPUT
+
+      - name: Create GitHub pre-release
+        if: steps.kind.outputs.prerelease == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ARCHIVE: ${{ steps.package.outputs.archive }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$ARCHIVE" \
+            --verify-tag --prerelease \
+            --title "XPGoldTracker ${GITHUB_REF_NAME#v}" \
+            --notes-file .release-notes.md

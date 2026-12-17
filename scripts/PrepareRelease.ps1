@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory = $true)]
     [string]$Tag,
-    [string]$OutputPath
+    [string]$OutputPath,
+    [switch]$AllowPrerelease
 )
 
 $ErrorActionPreference = 'Stop'
@@ -11,7 +12,12 @@ if ([string]::IsNullOrWhiteSpace($OutputPath)) {
     $OutputPath = Join-Path $repositoryRoot '.release-notes.md'
 }
 
-if ($Tag -notmatch '^v(?<version>(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*))$') {
+$tagPattern = '^v(?<version>(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*))'
+$tagPattern += if ($AllowPrerelease) { '-(alpha|beta|rc)(\.(0|[1-9]\d*))?$' } else { '$' }
+if ($Tag -notmatch $tagPattern) {
+    if ($AllowPrerelease) {
+        throw "Pre-release tag '$Tag' must use vMAJOR.MINOR.PATCH-alpha|beta|rc[.N] format."
+    }
     throw "Release tag '$Tag' must use stable vMAJOR.MINOR.PATCH format."
 }
 $version = $Matches.version

@@ -55,7 +55,16 @@ Build an installable archive locally with `pwsh -File scripts/Package.ps1`. It u
 
 Normal changes are summarized under the next version in `CHANGELOG.md`. Releases are made from an annotated stable `vMAJOR.MINOR.PATCH` tag that matches the TOC version and top changelog entry. Do not push a release tag unless the Forever in-game smoke test has been completed and the repository's CurseForge `CF_API_TOKEN` secret is configured.
 
-The release workflow rejects lightweight and prerelease tags, extracts the matching changelog notes, and runs all tests before publishing to GitHub and CurseForge for World of Warcraft: Forever. Set `X-Curse-Project-ID` in the TOC; the CurseForge project must exist and be approved. The ordinary validation workflow runs on branch pushes, pull requests, and manual dispatch—not tag pushes—so release checks are not duplicated.
+The release workflow rejects lightweight tags and unsupported tag formats, extracts the matching changelog notes, and runs all tests before publishing to GitHub and CurseForge for World of Warcraft: Forever. Set `X-Curse-Project-ID` in the TOC; the CurseForge project must exist and be approved. The ordinary validation workflow runs on branch pushes, pull requests, and manual dispatch—not tag pushes—so release checks are not duplicated.
+
+### Pre-releases
+
+Annotated `vMAJOR.MINOR.PATCH-alpha`, `-beta`, or `-rc` tags (optionally numbered, for example `v1.1.0-rc.2`) run the same validation and tests but only create a GitHub pre-release with the `XPGoldTracker-<version>-<suffix>.zip` archive. They never upload to CurseForge and do not require `CF_API_TOKEN`. The base version must still match the TOC `## Version` (which stays `MAJOR.MINOR.PATCH`) and the top changelog entry.
+
+```powershell
+git tag -a v1.1.0-alpha.1 -m "1.1.0 alpha 1"
+git push origin v1.1.0-alpha.1
+```
 
 ### Required Forever smoke test before release
 
