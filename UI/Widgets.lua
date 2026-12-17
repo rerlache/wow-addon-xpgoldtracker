@@ -24,6 +24,49 @@ function UI.Button(parent, text, width, onClick)
     return button
 end
 
+local modifierChecks = {
+    ALT = function() return type(IsAltKeyDown) == "function" and IsAltKeyDown() end,
+    CTRL = function() return type(IsControlKeyDown) == "function" and IsControlKeyDown() end,
+    SHIFT = function() return type(IsShiftKeyDown) == "function" and IsShiftKeyDown() end,
+}
+
+function UI.IsFrameLocked(kind)
+    return ns.Database.GetSetting(kind .. "FrameLocked")
+end
+
+function UI.IsInteractive(kind)
+    local mode = ns.Database.GetSetting("clickThroughMode")
+    if mode == "lock" then return not UI.IsFrameLocked(kind) end
+    local check = modifierChecks[ns.Database.GetSetting("interactionModifier")]
+    local held = check and check() and true or false
+    if mode == "modifier" then return held end
+    return held or not UI.IsFrameLocked(kind)
+end
+
+local function stopMoving(frame, kind)
+    if not frame.moving then return end
+    frame.moving = false
+    frame:StopMovingOrSizing()
+    local point, _, relativePoint, x, y = frame:GetPoint()
+    ns.Database.SetFramePosition(kind, {
+        point = point, relativeTo = "UIParent", relativePoint = relativePoint, offsetX = x, offsetY = y,
+    })
+end
+
+-- Non-interactive frames ignore the mouse entirely, so clicks reach NPCs and the world behind them.
+function UI.ApplyInteraction(frame, kind)
+    local interactive = UI.IsInteractive(kind)
+    if not interactive then stopMoving(frame, kind) end
+    frame:EnableMouse(interactive)
+    for _, child in ipairs(frame.mouseChildren) do child:EnableMouse(interactive) end
+end
+
+function UI.AddLockMenuEntry(rootDescription, kind)
+    local key = kind .. "FrameLocked"
+    rootDescription:CreateCheckbox(ns.L.LOCK_FRAME, function() return ns.Database.GetSetting(key) end,
+        function() ns:SetSetting(key, not ns.Database.GetSetting(key)) end, key)
+end
+
 function UI.Panel(kind)
     local frame = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
     frame:Hide()
@@ -34,22 +77,23 @@ function UI.Panel(kind)
     frame.background = frame:CreateTexture(nil, "BACKGROUND")
     frame.background:SetAllPoints()
     frame.background:SetColorTexture(0.06, 0.07, 0.10, 1)
-    frame.labels = {}
+    frame.labels, frame.mouseChildren = {}, {}
     local position = ns.Database.GetFramePosition(kind)
     if not position and kind == "gold" then position = ns.Database.GetFramePosition("main") end
     if position then
         frame:SetPoint(position.point, UIParent, position.relativePoint, position.offsetX, position.offsetY)
+    elseif kind == "xp" then
+        frame:SetPoint("TOP", UIParent, "TOP", 0, -20)
     else
-        frame:SetPoint("CENTER", UIParent, "CENTER", kind == "xp" and 200 or -200, 0)
+        frame:SetPoint("LEFT", UIParent, "LEFT", 20, 0)
     end
-    frame:SetScript("OnDragStart", frame.StartMoving)
-    frame:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        local point, _, relativePoint, x, y = self:GetPoint()
-        ns.Database.SetFramePosition(kind, {
-            point = point, relativeTo = "UIParent", relativePoint = relativePoint, offsetX = x, offsetY = y,
-        })
+    -- Interactive locked frames are only possible while the modifier is held, which also allows moving them.
+    frame:SetScript("OnDragStart", function(self)
+        if not UI.IsInteractive(kind) then return end
+        self.moving = true
+        self:StartMoving()
     end)
+    frame:SetScript("OnDragStop", function(self) stopMoving(self, kind) end)
     return frame
 end
 
@@ -118,6 +162,7 @@ function UI:ApplyVisibility()
             frame = definition.factory()
             self.windows[kind] = frame
             definition.apply(frame)
+            UI.ApplyInteraction(frame, kind)
             frame:SetScript("OnShow", function() UI:UpdateTicker() end)
             frame:SetScript("OnHide", function() UI:UpdateTicker() end)
         end
@@ -131,8 +176,18 @@ ns:RegisterCallback("WORLD_READY", function() UI:ApplyVisibility() end)
 ns:RegisterCallback("TRACKING_CHANGED", function() UI:Refresh() end)
 ns:RegisterCallback("SESSION_CHANGED", function() UI:Refresh() end)
 ns:RegisterCallback("PLAYED_TIME_CHANGED", function() UI:Refresh() end)
+local interactionSettings = {
+    clickThroughMode = true, interactionModifier = true, xpFrameLocked = true, goldFrameLocked = true,
+}
+local function applyAllInteraction()
+    for kind, frame in pairs(UI.windows) do UI.ApplyInteraction(frame, kind) end
+end
+ns:RegisterCallback("MODIFIER_STATE_CHANGED", applyAllInteraction)
 ns:RegisterCallback("SETTINGS_CHANGED", function(key)
     if not ns.started then return end
+    if interactionSettings[key] then
+        applyAllInteraction(); return
+    end
     if key == "showXPFrame" or key == "showGoldFrame" then
         UI:ApplyVisibility(); return
     end

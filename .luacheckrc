@@ -22,7 +22,7 @@ read_globals = {
     "COMBATLOG_XPGAIN_EXHAUSTION4", "COMBATLOG_XPGAIN_EXHAUSTION4_GROUP", "COMBATLOG_XPGAIN_EXHAUSTION4_RAID",
     "COMBATLOG_XPGAIN_EXHAUSTION5", "COMBATLOG_XPGAIN_EXHAUSTION5_GROUP", "COMBATLOG_XPGAIN_EXHAUSTION5_RAID",
     "LOOT_ITEM_SELF_MULTIPLE", "LOOT_ITEM_PUSHED_SELF_MULTIPLE", "LOOT_ITEM_SELF", "LOOT_ITEM_PUSHED_SELF",
-    "LOOT_ITEM_CREATED_SELF", "GetBuildInfo", "UnitClass", "ChatFontNormal", "IsControlKeyDown", "IsMetaKeyDown",
+    "LOOT_ITEM_CREATED_SELF", "GetBuildInfo", "UnitClass", "ChatFontNormal", "IsControlKeyDown", "IsMetaKeyDown", "IsAltKeyDown", "IsShiftKeyDown",
     "ScrollingEdit_OnTextChanged", "ScrollingEdit_OnCursorChanged", "ScrollingEdit_OnUpdate",
 }
 

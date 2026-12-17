@@ -122,6 +122,18 @@ Use **Display Info** in Gold settings or the GoldFrame's right-click menu to sho
 
 Hover over settings and their labels for a short explanation.
 
+### Clicking through frames
+
+Transparent frames still catch mouse clicks unless they let them pass through. Choose the behavior under **General → Frame interaction**:
+
+| Click-through mode | Behavior |
+|---|---|
+| **Locked frames + modifier key** (default) | Locked frames let clicks pass through to the game world. Hold the modifier key to move them or use their right-click menu, for example to unlock them. Unlocked frames work normally. |
+| **Locked frames only** | Locked frames always let clicks pass through; unlock them in the frame settings. |
+| **Modifier key only** | Frames always let clicks pass through; hold the modifier key to move them or open their menu. Locking has no effect. |
+
+The modifier key (Alt, Ctrl, or Shift) applies to both frames. Lock each frame with **Lock frame** in its settings page or in its right-click menu. By default, the XP frame starts at the top center of the screen and the Gold frame at the left center until you move them.
+
 ## Commands
 
 | Command | Action |

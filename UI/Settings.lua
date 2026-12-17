@@ -30,15 +30,16 @@ local function tooltipLabel(parent, anchor, labelKey, width, height)
     return area
 end
 
-local function checkbox(parent, key, labelKey, y, addon)
+local function checkbox(parent, key, labelKey, y, addon, x, width)
+    width = width or 480
     local control = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
     control:SetSize(26, 26)
-    control:SetPoint("TOPLEFT", 20, y)
+    control:SetPoint("TOPLEFT", x or 20, y)
     local label = UI.Label(control, ns.L[labelKey])
     label:SetPoint("LEFT", control, "RIGHT", 4, 0)
-    label:SetWidth(480)
+    label:SetWidth(width)
     tooltip(control, labelKey)
-    control.tooltipLabel = tooltipLabel(parent, label, labelKey, 480, 26)
+    control.tooltipLabel = tooltipLabel(parent, label, labelKey, width, 26)
     control:SetScript("OnClick", function(self)
         if not addon or ns.API.IsAddonInstalled(addon) then ns:SetSetting(key, not not self:GetChecked()) end
     end)
@@ -136,6 +137,60 @@ local function fontDropdown(parent, kind, y, enabledKey)
     return control
 end
 
+local function choiceDropdown(parent, key, labelKey, choices, x, y, enabled)
+    local label = UI.Label(parent, ns.L[labelKey])
+    label:SetPoint("TOPLEFT", x, y)
+    local control = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
+    control:SetSize(235, 24)
+    control:SetPoint("TOPLEFT", x, y - 20)
+    tooltip(control, labelKey)
+    control.tooltipLabel = tooltipLabel(parent, label, labelKey, 235, 20)
+    control:SetupMenu(function(_, root)
+        for _, choice in ipairs(choices) do
+            root:CreateRadio(ns.L[choice.label], function(value)
+                return ns.Database.GetSetting(key) == value
+            end, function(value)
+                ns:SetSetting(key, value)
+            end, choice.id)
+        end
+    end)
+    control.sync = function()
+        local selected = ns.Database.GetSetting(key)
+        for _, choice in ipairs(choices) do
+            if choice.id == selected then control:OverrideText(ns.L[choice.label]); break end
+        end
+        local active = not enabled or enabled()
+        if active then control:Enable() else control:Disable() end
+        control:SetAlpha(active and 1 or 0.4)
+        label:SetAlpha(active and 1 or 0.4)
+    end
+    return control
+end
+
+local clickThroughChoices = {
+    { id = "both", label = "CLICK_THROUGH_BOTH" },
+    { id = "lock", label = "CLICK_THROUGH_LOCK" },
+    { id = "modifier", label = "CLICK_THROUGH_MODIFIER" },
+}
+local modifierChoices = {
+    { id = "ALT", label = "MODIFIER_ALT" },
+    { id = "CTRL", label = "MODIFIER_CTRL" },
+    { id = "SHIFT", label = "MODIFIER_SHIFT" },
+}
+local interactionHints = { lock = "INTERACTION_HINT_LOCK", modifier = "INTERACTION_HINT_MODIFIER", both = "INTERACTION_HINT_BOTH" }
+
+local function interactionHint(parent, y)
+    local hint = UI.Label(parent, "")
+    hint:SetPoint("TOPLEFT", 24, y)
+    hint:SetWidth(500); hint:SetWordWrap(true)
+    hint.sync = function()
+        local key = ns.Database.GetSetting("interactionModifier")
+        local modifierName = ns.L["MODIFIER_" .. key]
+        hint:SetText(ns.L[interactionHints[ns.Database.GetSetting("clickThroughMode")]]:format(modifierName, modifierName))
+    end
+    return hint
+end
+
 local function buildPage(page)
     if page.controls then
         syncPage(page); return
@@ -163,13 +218,24 @@ local function buildPage(page)
         feedback:SetPoint("TOPLEFT", 240, -350)
         tooltip(feedback, "FEEDBACK_BUTTON")
         page.feedbackButton = feedback
+        local interaction = UI.Label(page, ns.L.FRAME_INTERACTION_HEADER)
+        interaction:SetPoint("TOPLEFT", 24, -395)
+        interaction:SetTextColor(1, 0.82, 0.35)
+        page.clickThroughDropdown = choiceDropdown(page, "clickThroughMode", "CLICK_THROUGH_MODE",
+            clickThroughChoices, 24, -418)
+        page.modifierDropdown = choiceDropdown(page, "interactionModifier", "INTERACTION_MODIFIER",
+            modifierChoices, 280, -418, function() return ns.Database.GetSetting("clickThroughMode") ~= "lock" end)
+        page.interactionHint = interactionHint(page, -472)
+        page.controls[#page.controls + 1] = page.clickThroughDropdown
+        page.controls[#page.controls + 1] = page.modifierDropdown
+        page.controls[#page.controls + 1] = page.interactionHint
     else
         local enabledKey = page.kind == "xp" and "enableXPTracking" or "enableGoldTracking"
         local showKey = page.kind == "xp" and "showXPFrame" or "showGoldFrame"
         local trackLabel = page.kind == "xp" and "TRACK_XP" or "TRACK_GOLD"
         local showLabel = page.kind == "xp" and "SHOW_XP" or "SHOW_GOLD"
         page.controls[#page.controls + 1] = checkbox(page, enabledKey, trackLabel, -55)
-        page.controls[#page.controls + 1] = checkbox(page, showKey, showLabel, -89)
+        page.controls[#page.controls + 1] = checkbox(page, showKey, showLabel, -89, nil, 20, 230)
         local offset, step, hintY = 0, 78, -440
         if page.kind == "gold" then
             page.controls[#page.controls + 1] = checkbox(page, "useAuctionator", "USE_AUCTIONATOR", -123, "Auctionator")
@@ -183,6 +249,8 @@ local function buildPage(page)
         end
         page.fontDropdown = fontDropdown(page, page.kind, -135 - offset, enabledKey)
         page.controls[#page.controls + 1] = page.fontDropdown
+        page.lockCheckbox = checkbox(page, page.kind .. "FrameLocked", "LOCK_FRAME", -89, nil, 290, 230)
+        page.controls[#page.controls + 1] = page.lockCheckbox
         local hint = UI.Label(page, ns.L.TRANSPARENCY_HINT)
         hint:SetPoint("TOPLEFT", 24, hintY)
         hint:SetWidth(500); hint:SetWordWrap(true)
@@ -248,7 +316,7 @@ end
 local function createOptionsWindow()
     local frame = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
     frame:Hide()
-    frame:SetSize(720, 610)
+    frame:SetSize(720, 650)
     frame:SetPoint("CENTER")
     frame:SetFrameStrata("DIALOG")
     frame:SetClampedToScreen(true)

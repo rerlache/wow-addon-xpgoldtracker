@@ -109,6 +109,20 @@ local function configureTrackingEvents()
     end
 end
 
+local function modifierChanged(key, down)
+    ns:FireCallback("MODIFIER_STATE_CHANGED", key, down)
+end
+
+-- Modifier presses only matter when a click-through mode lets the modifier make frames interactive.
+local function configureInteractionEvents()
+    if not ns.Database.IsReady() then return end
+    if ns.Database.GetSetting("clickThroughMode") == "lock" then
+        Events.Unregister("MODIFIER_STATE_CHANGED")
+    else
+        Events.Register("MODIFIER_STATE_CHANGED", modifierChanged)
+    end
+end
+
 local function addonLoaded(loadedName)
     if loadedName ~= addonName then return end
     Events.Unregister("ADDON_LOADED")
@@ -121,9 +135,11 @@ local function addonLoaded(loadedName)
     Events.Register("PLAYER_UPDATE_RESTING", restedXPChanged)
     Events.Register("ITEM_DATA_LOAD_RESULT", ns.Tracking.ItemDataLoaded)
     configureTrackingEvents()
+    configureInteractionEvents()
     ns:FireCallback("DATABASE_READY")
 end
 ns:RegisterCallback("SETTINGS_CHANGED", function(key)
     if key == "enableXPTracking" or key == "enableGoldTracking" then configureTrackingEvents() end
+    if key == "clickThroughMode" then configureInteractionEvents() end
 end)
 Events.Register("ADDON_LOADED", addonLoaded)

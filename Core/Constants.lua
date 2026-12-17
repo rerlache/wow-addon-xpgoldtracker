@@ -41,6 +41,10 @@ ns.Constants = {
         goldFontSize = { default = 12, min = 8, max = 20, step = 1 },
         goldFrameTransparency = { default = 100, min = 0, max = 100, step = 1 },
         goldItemsExpanded = { default = true },
+        clickThroughMode = { default = "both", values = { "lock", "modifier", "both" } },
+        interactionModifier = { default = "ALT", values = { "ALT", "CTRL", "SHIFT" } },
+        xpFrameLocked = { default = false },
+        goldFrameLocked = { default = false },
     },
     Feedback = {
         IssueURL = "https://github.com/rerlache/wow-addon-XPGoldTracker/issues/new",

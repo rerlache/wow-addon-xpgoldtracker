@@ -1143,11 +1143,11 @@ test("settings register three pages with controls built only on show", function(
     for _, category in ipairs(w.categories) do equal(category.panel.controls, nil) end
     w.ns.UI:OpenOptions()
     equal(w.openedCategory, 1)
-    equal(#w.categories[1].panel.controls, 4)
+    equal(#w.categories[1].panel.controls, 7)
     for index = 2, 3 do
         local page = w.categories[index].panel
         page:Show()
-        equal(#page.controls, index == 2 and 7 or 9)
+        equal(#page.controls, index == 2 and 8 or 10)
     end
 end)
 
@@ -1173,17 +1173,17 @@ test("standalone settings reuse pages and close without the game menu", function
     equal(window:IsShown(), true)
     equal(w.env.SettingsPanel:IsShown(), false)
     equal(w.openedCategory, nil)
-    equal(#window.pages[1].controls, 4)
+    equal(#window.pages[1].controls, 7)
     equal(window.pages[2].controls, nil)
     window.tabs[2].scripts.OnClick()
     equal(window.pages[1]:IsShown(), false)
     equal(window.pages[2]:IsShown(), true)
-    equal(#window.pages[2].controls, 7)
+    equal(#window.pages[2].controls, 8)
     window.pages[2].controls[3]:SetValue(480)
     equal(w.ns.Database.GetSetting("xpFrameWidth"), 480)
     window.tabs[3].scripts.OnClick()
     equal(window.pages[2]:IsShown(), false)
-    equal(#window.pages[3].controls, 9)
+    equal(#window.pages[3].controls, 10)
     local tsm = window.pages[3].controls[4]
     tsm:SetChecked(false); tsm.scripts.OnClick(tsm)
     equal(w.ns.Database.GetSetting("useTSM"), false)
@@ -1874,5 +1874,83 @@ test("too-long feedback offers a copyable link to a new issue instead of truncat
     w.ns.Commands.Route("bug")
     equal(dialog.notice:IsShown(), false)
 end)
+test("frames let clicks pass through according to lock state, mode, and modifier key", function()
+    local w = Mock.New():Load():Start()
+    local xp, gold = w.ns.UI.windows.xp, w.ns.UI.windows.gold
+    local L = w.ns.L
+    equal(xp.point[1], "TOP"); equal(xp.point[3], "TOP"); equal(xp.point[4], 0)
+    equal(gold.point[1], "LEFT"); equal(gold.point[3], "LEFT"); equal(gold.point[5], 0)
+    local function modifierRegistered()
+        for _, frame in ipairs(w.frames) do
+            if frame.events.MODIFIER_STATE_CHANGED then return true end
+        end
+        return false
+    end
+    local function lockEntry(menu)
+        for _, entry in ipairs(menu.checkboxes) do
+            if entry.text == L.LOCK_FRAME then return entry end
+        end
+    end
+    equal(w.ns.Database.GetSetting("clickThroughMode"), "both")
+    equal(w.ns.Database.GetSetting("interactionModifier"), "ALT")
+    equal(xp.mouseEnabled, true)
+    equal(gold.mouseEnabled, true)
+    equal(gold.lootToggle.mouseEnabled, true)
+    equal(modifierRegistered(), true)
+
+    xp.scripts.OnMouseUp(xp, "RightButton")
+    local xpLock = lockEntry(w.contextMenu)
+    equal(xpLock.isSelected(xpLock.value), false)
+    xpLock.onSelect(xpLock.value)
+    equal(w.ns.Database.GetSetting("xpFrameLocked"), true)
+    equal(xp.mouseEnabled, false)
+    equal(gold.mouseEnabled, true)
+
+    w.modifiers.ALT = true; w:Fire("MODIFIER_STATE_CHANGED", "LALT", 1)
+    equal(xp.mouseEnabled, true) -- the menu can unlock it again
+    xp.scripts.OnDragStart(xp)
+    equal(xp.isMoving, true) -- the modifier also moves locked frames
+    w.modifiers.ALT = false; w:Fire("MODIFIER_STATE_CHANGED", "LALT", 0)
+    equal(xp.mouseEnabled, false)
+    equal(xp.isMoving, false) -- releasing the modifier finishes and saves the drag
+    assert(w.env.XPGoldDB.framePositions.xp)
+
+    gold.scripts.OnMouseUp(gold, "RightButton")
+    equal(lockEntry(w.contextMenu).isSelected(lockEntry(w.contextMenu).value), false)
+    gold.scripts.OnDragStart(gold)
+    equal(gold.isMoving, true)
+    w.ns:SetSetting("clickThroughMode", "modifier")
+    equal(gold.mouseEnabled, false)
+    equal(gold.lootToggle.mouseEnabled, false)
+    equal(gold.isMoving, false) -- an interrupted drag is finished and saved
+    assert(w.env.XPGoldDB.framePositions.gold)
+    w.ns:SetSetting("interactionModifier", "SHIFT")
+    w.modifiers.SHIFT = true; w:Fire("MODIFIER_STATE_CHANGED", "LSHIFT", 1)
+    equal(gold.mouseEnabled, true)
+    equal(xp.mouseEnabled, true)
+
+    w.ns:SetSetting("clickThroughMode", "lock")
+    equal(modifierRegistered(), false)
+    equal(xp.mouseEnabled, false)
+    equal(gold.mouseEnabled, true)
+
+    w.ns.Commands.Route("config")
+    local window = w.ns.UI.optionsWindow
+    local general = window.pages[1]
+    equal(general.clickThroughDropdown:GetText(), L.CLICK_THROUGH_LOCK)
+    equal(general.modifierDropdown.enabled, false)
+    equal(general.interactionHint:GetText(), L.INTERACTION_HINT_LOCK)
+    w.ns:SetSetting("clickThroughMode", "both")
+    equal(modifierRegistered(), true)
+    equal(general.modifierDropdown.enabled, true)
+    assert(general.interactionHint:GetText():find(L.MODIFIER_SHIFT, 1, true))
+    window.tabs[2].scripts.OnClick()
+    local lock = window.pages[2].lockCheckbox
+    equal(lock:GetChecked(), true)
+    lock:SetChecked(false); lock.scripts.OnClick(lock)
+    equal(w.ns.Database.GetSetting("xpFrameLocked"), false)
+    equal(xp.mouseEnabled, true)
+end)
+
 io.write(string.format("\n%d passed, %d failed (%s)\n", passed, failed, _VERSION))
 if failed > 0 then error("Regression tests failed") end

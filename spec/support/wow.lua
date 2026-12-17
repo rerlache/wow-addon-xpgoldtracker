@@ -78,6 +78,10 @@ function Mock.New(saved, options)
         env.COMBATLOG_XPGAIN_EXHAUSTION1 = "%s dies, you gain %d experience. (%s exp %s bonus)"
     end
     env.InCombatLockdown = function() return world.combat end
+    world.modifiers = {}
+    env.IsAltKeyDown = function() return world.modifiers.ALT == true end
+    env.IsShiftKeyDown = function() return world.modifiers.SHIFT == true end
+    env.IsControlKeyDown = function() return world.modifiers.CTRL == true end
     env.GameMenuEscPriority = { AddOn = 8 }
     env.RegisterGameMenuEscHandler = function(priority, handler)
         assert(priority == env.GameMenuEscPriority.AddOn)
@@ -209,7 +213,7 @@ function Mock.New(saved, options)
     for _, name in ipairs({
         "SetAllPoints", "SetColorTexture", "SetTexture", "SetTexCoord", "SetVertexColor",
         "SetBackdrop", "SetBackdropColor", "SetBackdropBorderColor", "SetMovable",
-        "EnableMouse", "RegisterForDrag", "RegisterForClicks", "SetClampedToScreen",
+        "RegisterForDrag", "RegisterForClicks", "SetClampedToScreen",
         "StartMoving", "StopMovingOrSizing", "SetFontObject", "SetAutoFocus", "SetNumeric",
         "ClearFocus", "SetValueStep", "SetObeyStepOnDrag", "SetThumbTexture", "SetOrientation",
         "SetWordWrap", "SetTextColor", "SetOwner", "AddLine",
@@ -218,6 +222,9 @@ function Mock.New(saved, options)
         "SetMultiLine", "SetMaxLetters", "SetScrollChild",
     }) do methods[name] = noop end
     function methods:SetFocus() world.focused = self end
+    function methods:EnableMouse(enabled) self.mouseEnabled = enabled end
+    function methods:StartMoving() self.isMoving = true end
+    function methods:StopMovingOrSizing() self.isMoving = false end
     function methods:SetFrameLevel(level) self.frameLevel = level end
     function methods:GetFrameLevel() return self.frameLevel or 1 end
     function methods:HighlightText() self.highlighted = true end

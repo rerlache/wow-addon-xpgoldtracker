@@ -34,6 +34,17 @@ local function create()
     frame.requiredXPText = UI.Label(frame.bar)
     frame.requiredXPText:SetJustifyH("RIGHT")
     frame.labels[#frame.labels + 1] = frame.requiredXPText
+    frame:SetScript("OnMouseUp", function(self, mouseButton)
+        if mouseButton ~= "RightButton" then return end
+        if type(MenuUtil) ~= "table" or type(MenuUtil.CreateContextMenu) ~= "function" then
+            ns:WarnOnce("CONTEXT_MENU_UNAVAILABLE"); return
+        end
+        MenuUtil.CreateContextMenu(self, function(_, rootDescription)
+            rootDescription:CreateTitle(L.SETTINGS_MENU)
+            UI.AddLockMenuEntry(rootDescription, "xp")
+            rootDescription:CreateButton(L.OPEN_SETTINGS, function() ns.Commands.Route("config") end)
+        end)
+    end)
     return frame
 end
 
