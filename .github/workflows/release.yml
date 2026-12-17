@@ -94,3 +94,31 @@ jobs:
             --verify-tag --prerelease \
             --title "XPGoldTracker ${GITHUB_REF_NAME#v}" \
             --notes-file .release-notes.md
+
+      # After a successful stable release, delete its superseded pre-releases and their tags
+      # (e.g. v1.1.0-alpha.1, v1.1.0-rc.2). Cleanup problems are reported as warnings only.
+      - name: Remove superseded pre-releases
+        if: steps.kind.outputs.prerelease == 'false'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash {0}
+        run: |
+          pattern="^${GITHUB_REF_NAME//./\\.}-(alpha|beta|rc)(\.(0|[1-9][0-9]*))?$"
+          if ! tags=$(gh release list --limit 1000 --json tagName,isPrerelease \
+              --jq '.[] | select(.isPrerelease) | .tagName'); then
+            echo "::warning::Could not list releases; superseded pre-releases were not removed."
+            exit 0
+          fi
+          removed=0
+          while IFS= read -r tag; do
+            [[ -n "$tag" && "$tag" =~ $pattern ]] || continue
+            if gh release delete "$tag" --yes --cleanup-tag; then
+              echo "Deleted superseded pre-release $tag"
+              removed=$((removed + 1))
+            else
+              echo "::warning::Could not delete pre-release $tag; remove it manually."
+            fi
+          done <<< "$tags"
+          echo "Removed $removed superseded pre-release(s) for $GITHUB_REF_NAME."
+          exit 0
