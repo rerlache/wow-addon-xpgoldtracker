@@ -63,6 +63,21 @@ local migrations = {
         local session = section(data, "session")
         if session.goldSessionStopped == nil then session.goldSessionStopped = false end
     end,
+    [9] = function(data)
+        if type(data.character) ~= "table" then data.character = {} end
+    end,
+    [10] = function(data)
+        for _, name in ipairs({ "totals", "session" }) do
+            local values = section(data, name)
+            if type(values.zones) ~= "table" then
+                local unknown = {}
+                for _, key in ipairs({ "xp", "kills", "moneyCopper", "moneySpentCopper", "itemLootCount" }) do
+                    unknown[key] = U.NonNegative(values[key], 0)
+                end
+                values.zones = { unknown = unknown }
+            end
+        end
+    end,
 }
 
 local function updatePause(session, kind, running, now)
@@ -134,9 +149,60 @@ local function normalizeHoldings(holdings)
     return normalized, value
 end
 
+local function zoneKeys(values)
+    local keys = {}
+    for key in pairs(values.zones) do keys[#keys + 1] = key end
+    table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+    return keys
+end
+
+local function zoneItemValues(values)
+    local remaining = {}
+    for id, item in pairs(values.itemHoldings) do remaining[id] = item.count end
+    local zones = values.zones
+    if type(zones.unknown) ~= "table" then zones.unknown = {} end
+    local valueRemaining = values.itemValueCopper
+    for _, key in ipairs(zoneKeys(values)) do
+        local zone = zones[key]
+        if type(zone) == "table" then
+            if type(zone.itemHoldings) ~= "table" then zone.itemHoldings = {} end
+            zone.itemValueCopper = 0
+        end
+    end
+    for _, zone in pairs(zones) do
+        if type(zone) == "table" then
+            local cleaned = {}
+            for id, count in pairs(zone.itemHoldings) do
+                local itemID = U.NonNegative(id)
+                local item = itemID and values.itemHoldings[itemID]
+                local amount = math.min(U.NonNegative(count, 0), itemID and remaining[itemID] or 0)
+                if item and amount > 0 then
+                    cleaned[itemID] = (cleaned[itemID] or 0) + amount
+                    remaining[itemID] = remaining[itemID] - amount
+                    local contribution = math.min(valueRemaining, amount * item.unitPrice)
+                    zone.itemValueCopper = zone.itemValueCopper + contribution
+                    valueRemaining = valueRemaining - contribution
+                end
+            end
+            zone.itemHoldings = cleaned
+        end
+    end
+    local unknown = zones.unknown
+    for id, amount in pairs(remaining) do
+        if amount > 0 then
+            local item = values.itemHoldings[id]
+            unknown.itemHoldings[id] = (unknown.itemHoldings[id] or 0) + amount
+            local contribution = math.min(valueRemaining, amount * item.unitPrice)
+            unknown.itemValueCopper = unknown.itemValueCopper + contribution
+            valueRemaining = valueRemaining - contribution
+        end
+    end
+end
+
 local function setItemValue(values)
     local holdings, value = normalizeHoldings(values.itemHoldings)
     values.itemHoldings, values.itemValueCopper = holdings, value
+    zoneItemValues(values)
     local qualities, counts = { unknown = 0 }, { unknown = 0 }
     for quality = 0, 7 do qualities[quality], counts[quality] = 0, 0 end
     for _, item in pairs(holdings) do
@@ -163,7 +229,6 @@ local function addHoldings(values, itemID, quantity, unitPrice, quality, vendorP
     if quality ~= nil then item.quality = quality end
     if vendorPrice ~= nil then item.vendorPrice = vendorPrice end
     item.count = U.NonNegative(item.count + quantity, item.count)
-    setItemValue(values)
     return true
 end
 
@@ -172,6 +237,42 @@ local function canTrackItemType(values, itemID)
     local count = 0
     for _ in pairs(values.itemHoldings) do count = count + 1 end
     return count < C.MaxTrackedItemTypes
+end
+
+local function zone(values, key)
+    if type(values.zones[key]) ~= "table" then values.zones[key] = {} end
+    return values.zones[key]
+end
+
+local function zoneHasSpace(values, key)
+    if type(values.zones[key]) == "table" then return true end
+    local count = 0
+    for existing in pairs(values.zones) do if existing ~= "unknown" then count = count + 1 end end
+    return count < C.MaxTrackedZones
+end
+
+local function addZoneCount(values, key, field, amount)
+    local entry = zone(values, key)
+    local old = U.NonNegative(entry[field], 0)
+    entry[field] = U.NonNegative(old + amount, old)
+end
+
+local function hasItemZoneSpace(values, key, itemID)
+    local current = zone(values, key)
+    if type(current.itemHoldings) == "table" and current.itemHoldings[itemID] then return true end
+    local count = 0
+    for zoneKey, entry in pairs(values.zones) do
+        if zoneKey ~= "unknown" and type(entry) == "table" and type(entry.itemHoldings) == "table" then
+            for _ in pairs(entry.itemHoldings) do count = count + 1 end
+        end
+    end
+    return count < C.MaxZoneItemEntries
+end
+
+local function addZoneItem(values, key, itemID, amount)
+    local entry = zone(values, key)
+    if type(entry.itemHoldings) ~= "table" then entry.itemHoldings = {} end
+    entry.itemHoldings[itemID] = (entry.itemHoldings[itemID] or 0) + amount
 end
 
 local function validPosition(position)
@@ -207,6 +308,7 @@ function Database.Initialize()
     for _, name in ipairs({ "totals", "session", "settings", "framePositions" }) do section(data, name) end
     for _, name in ipairs({ "totals", "session" }) do
         for _, key in ipairs(C.CounterKeys) do data[name][key] = U.NonNegative(data[name][key], 0) end
+        section(data[name], "zones")
         setItemValue(data[name])
     end
     normalizeQualities(data.session)
@@ -234,6 +336,63 @@ end
 
 function Database.IsReady() return ready end
 
+function Database.UpdateCharacter(character)
+    if not ready or type(character) ~= "table" then return end
+    if type(db.character) ~= "table" then db.character = {} end
+    local current = db.character
+    if character.guid and current.guid and character.guid ~= current.guid then
+        current.guid, current.identityConflict = nil, true
+        ns:WarnOnce("CHARACTER_IDENTITY_ERROR")
+    end
+    if current.identityConflict then
+        ns:WarnOnce("CHARACTER_IDENTITY_ERROR")
+    else
+        if character.name then
+            current.name, current.firstName, current.lastName = character.name, character.firstName, character.lastName
+        end
+        for _, key in ipairs({ "guid", "realm", "class", "level", "faction", "race" }) do
+            if character[key] ~= nil then current[key] = character[key] end
+        end
+    end
+end
+
+function Database.SetPlayed(total, levelSeconds, level, receivedAt)
+    if not ready then return end
+    db.played = { totalSeconds = total, levelSeconds = levelSeconds, level = level, receivedAt = receivedAt }
+end
+
+function Database.ResolveZone(key, name, locale)
+    if not ready then return "unknown" end
+    if key ~= "unknown" and (not zoneHasSpace(db.totals, key) or not zoneHasSpace(db.session, key)) then
+        ns:WarnOnce("ZONE_TRACKING_LIMIT")
+        key, name = "unknown", nil
+    end
+    local totalZone, sessionZone = zone(db.totals, key), zone(db.session, key)
+    if name then
+        totalZone.name, sessionZone.name = name, name
+        totalZone.nameLocale, sessionZone.nameLocale = locale, locale
+    end
+    return key
+end
+
+function Database.AddZoneTime(key, seconds, goldRunning)
+    if not ready or seconds <= 0 then return end
+    addZoneCount(db.totals, key, "seconds", seconds)
+    addZoneCount(db.session, key, "seconds", seconds)
+    if goldRunning then addZoneCount(db.session, key, "goldSeconds", seconds) end
+end
+
+function Database.EndSession(now)
+    if ready then
+        db.session.endedAt = now
+        db.capturedAt = now
+    end
+end
+
+function Database.ResumeSession()
+    if ready then db.session.endedAt = nil end
+end
+
 function Database.GetSetting(key) return ready and db.settings[key] end
 
 function Database.SetSetting(key, value)
@@ -241,11 +400,13 @@ function Database.SetSetting(key, value)
     value = U.Setting(key, value)
     if db.settings[key] == value then return false end
     local kind = key == "enableXPTracking" and "xp" or key == "enableGoldTracking" and "gold"
+    if kind == "gold" and ns.started then ns.Zones.Refresh() end
     if kind then
         local running = value and (kind ~= "gold" or not db.session.goldSessionStopped)
         updatePause(db.session, kind, running, time())
     end
     db.settings[key] = value
+    if kind == "gold" and ns.started then ns.Zones.Refresh() end
     ns:FireCallback("SETTINGS_CHANGED", key, value)
     return true
 end
@@ -256,8 +417,10 @@ end
 
 function Database.SetGoldSessionRunning(running)
     if not ready or type(running) ~= "boolean" or running == (not db.session.goldSessionStopped) then return false end
+    if ns.started then ns.Zones.Refresh() end
     db.session.goldSessionStopped = not running
     updatePause(db.session, "gold", running and db.settings.enableGoldTracking, time())
+    if ns.started then ns.Zones.Refresh() end
     return true
 end
 
@@ -278,7 +441,12 @@ end
 function Database.AddData(name, key, amount)
     amount = U.NonNegative(amount)
     if not ready or not amount or (name ~= "session" and name ~= "totals") then return end
-    Database.SetData(name, key, (db[name][key] or 0) + amount)
+    local old = db[name][key] or 0
+    Database.SetData(name, key, old + amount)
+    if key == "xp" or key == "kills" or key == "moneyCopper" or key == "moneySpentCopper" then
+        local actual = db[name][key] - old
+        if actual > 0 then addZoneCount(db[name], ns.Zones.Get(), key, actual) end
+    end
 end
 
 function Database.AddItemLoot(itemID, quantity, unitPrice, quality, vendorPrice)
@@ -290,13 +458,29 @@ function Database.AddItemLoot(itemID, quantity, unitPrice, quality, vendorPrice)
     if quality and quality > 7 then quality = nil end
     if quality then Database.ResolveItemQuality(itemID, quality) end
     local sessionRunning = Database.IsGoldSessionRunning()
+    local zoneKey = ns.Zones.Get()
     local canTrack = canTrackItemType(db.totals, itemID)
         and (not sessionRunning or canTrackItemType(db.session, itemID))
+    local itemZone = zoneKey
+    if canTrack and itemZone ~= "unknown" and
+        (not hasItemZoneSpace(db.totals, itemZone, itemID)
+            or (sessionRunning and not hasItemZoneSpace(db.session, itemZone, itemID))) then
+        itemZone = "unknown"
+        ns:WarnOnce("ZONE_ITEM_TRACKING_LIMIT")
+    end
     for _, name in ipairs({ "session", "totals" }) do
         if name == "totals" or sessionRunning then
             local values = db[name]
+            local oldCount = values.itemLootCount
             values.itemLootCount = U.NonNegative(values.itemLootCount + quantity, values.itemLootCount)
-            if canTrack then addHoldings(values, itemID, quantity, unitPrice, quality, vendorPrice) end
+            addZoneCount(values, zoneKey, "itemLootCount", values.itemLootCount - oldCount)
+            if canTrack then
+                local previous = values.itemHoldings[itemID] and values.itemHoldings[itemID].count or 0
+                addHoldings(values, itemID, quantity, unitPrice, quality, vendorPrice)
+                local actual = values.itemHoldings[itemID].count - previous
+                addZoneItem(values, itemZone, itemID, actual)
+                setItemValue(values)
+            end
         end
     end
     if sessionRunning then
@@ -433,6 +617,34 @@ function Database.ConsumeSoldItems(itemID, quantity)
     local sessionItem = db.session.itemHoldings[itemID]
     local oldQuantity = math.max(0, totalItem.count - (sessionItem and sessionItem.count or 0))
     local sessionConsumed = math.max(0, consumed - oldQuantity)
+    local remainingOld = consumed - sessionConsumed
+    for _, key in ipairs(zoneKeys(db.totals)) do
+        local totalZone = db.totals.zones[key]
+        local sessionZone = db.session.zones[key]
+        local totalItems = type(totalZone) == "table" and totalZone.itemHoldings or nil
+        local sessionItems = type(sessionZone) == "table" and sessionZone.itemHoldings or nil
+        local count = totalItems and totalItems[itemID] or 0
+        local sessionCount = sessionItems and sessionItems[itemID] or 0
+        local removed = math.min(remainingOld, math.max(0, count - sessionCount))
+        if removed > 0 then
+            totalItems[itemID] = count > removed and count - removed or nil
+            remainingOld = remainingOld - removed
+        end
+    end
+    local remainingSession = sessionConsumed
+    for _, key in ipairs(zoneKeys(db.session)) do
+        local sessionZone, totalZone = db.session.zones[key], db.totals.zones[key]
+        local sessionItems = type(sessionZone) == "table" and sessionZone.itemHoldings or nil
+        local totalItems = type(totalZone) == "table" and totalZone.itemHoldings or nil
+        local count = sessionItems and sessionItems[itemID] or 0
+        local totalCount = totalItems and totalItems[itemID] or 0
+        local removed = math.min(remainingSession, count, totalCount)
+        if removed > 0 then
+            sessionItems[itemID] = count > removed and count - removed or nil
+            totalItems[itemID] = totalCount > removed and totalCount - removed or nil
+            remainingSession = remainingSession - removed
+        end
+    end
     for _, name in ipairs({ "session", "totals" }) do
         local values, item = db[name], db[name].itemHoldings[itemID]
         local removed = name == "totals" and consumed or math.min(sessionConsumed, item and item.count or 0)
@@ -463,6 +675,7 @@ function Database.ResetSession()
     session.xpPausedAt = not db.settings.enableXPTracking and time() or nil
     session.goldPausedAt = not db.settings.enableGoldTracking and time() or nil
     session.moneyCopper, session.moneySpentCopper, session.xp, session.xpThisLevel = 0, 0, 0, 0
+    session.kills, session.endedAt, session.zones = 0, nil, {}
     session.itemLootCount, session.itemValueCopper, session.itemHoldings = 0, 0, {}
     setItemValue(session)
     session.itemQualityCounts, session.itemQualityPending = {}, {}
@@ -472,10 +685,17 @@ end
 
 function Database.ResetGoldSession()
     if not ready then return end
+    if ns.started then ns.Zones.Refresh() end
     db.session.moneyCopper, db.session.moneySpentCopper, db.session.goldStartedAt = 0, 0, time()
     db.session.goldPausedSeconds = 0
     db.session.goldPausedAt = (not db.settings.enableGoldTracking or db.session.goldSessionStopped) and time() or nil
     db.session.itemLootCount, db.session.itemValueCopper, db.session.itemHoldings = 0, 0, {}
+    for _, entry in pairs(db.session.zones) do
+        if type(entry) == "table" then
+            entry.moneyCopper, entry.moneySpentCopper, entry.itemLootCount = 0, 0, 0
+            entry.itemHoldings, entry.itemValueCopper, entry.goldSeconds = {}, 0, 0
+        end
+    end
     setItemValue(db.session)
     db.session.itemQualityCounts, db.session.itemQualityPending = {}, {}
     normalizeQualities(db.session)

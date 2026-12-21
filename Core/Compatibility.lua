@@ -53,6 +53,59 @@ local function plainString(value)
     return type(value) == "string" and value ~= "" and value or nil
 end
 
+local function safeStrings(getter, ...)
+    if type(getter) ~= "function" then return nil end
+    local ok, first, second = pcall(getter, ...)
+    if not ok then return nil end
+    if type(issecretvalue) == "function" and issecretvalue(first) then first = nil end
+    if type(issecretvalue) == "function" and issecretvalue(second) then second = nil end
+    return type(first) == "string" and first ~= "" and first or nil,
+        type(second) == "string" and second ~= "" and second or nil
+end
+
+function API.GetCharacter()
+    local guid = safeStrings(UnitGUID, "player")
+    if guid and (not guid:match("^[!-~]+$") or #guid > 128) then guid = nil end
+    local realm = safeStrings(GetRealmName)
+    local first, last = safeStrings(UnitName, "player")
+    local function split(value)
+        if not value then return nil, nil end
+        local a, b = value:match("^%s*(%S+)%s*(.-)%s*$")
+        return a, b ~= "" and b or nil
+    end
+    local firstPart, lastPart = split(first)
+    if firstPart then first = firstPart end
+    if lastPart then last = lastPart end
+    local full, suffix = safeStrings(UnitFullName, "player")
+    local fullFirst, fullLast = split(full)
+    first, last = fullFirst or first, fullLast or last
+    if suffix and suffix ~= realm then last = suffix end
+    if last then
+        last = last:match("^%s*(.-)%s*$")
+        if last == "" or last == realm then last = nil end
+    end
+    local _, class = safeStrings(UnitClass, "player")
+    local faction, factionName = safeStrings(UnitFactionGroup, "player")
+    local raceName, race = safeStrings(UnitRace, "player")
+    return {
+        guid = guid,
+        name = first and (last and first .. " " .. last or first) or nil,
+        firstName = first, lastName = last, realm = realm, class = class,
+        level = API.GetUnitLevel(), faction = faction or factionName, race = race or raceName,
+    }
+end
+
+function API.GetZone()
+    local id
+    if type(C_Map) == "table" and type(C_Map.GetBestMapForUnit) == "function" then
+        id = numberFrom(C_Map.GetBestMapForUnit, "player")
+    end
+    if not id or id == 0 then return "unknown" end
+    local name = safeStrings(GetRealZoneText)
+    local locale = safeStrings(GetLocale)
+    return id, name, locale
+end
+
 function API.GetAddonVersion()
     if type(C_AddOns) ~= "table" or type(C_AddOns.GetAddOnMetadata) ~= "function" then return nil end
     local ok, version = pcall(C_AddOns.GetAddOnMetadata, addonName, "Version")

@@ -29,6 +29,7 @@ Core\Utils.lua
 Core\Init.lua
 Core\Compatibility.lua
 Core\Database.lua
+Core\ZoneTracking.lua
 Core\XPTracking.lua
 Core\GoldTracking.lua
 Core\PlayedTime.lua

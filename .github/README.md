@@ -29,8 +29,13 @@ Forever uses a modern Retail/Midnight-based engine, not Classic Era. This addon 
 - A separate settings window opened from the minimap, GoldFrame, or slash commands without opening the game menu when closed.
 - Draggable minimap button outside the rim: left-click toggles both windows; right-click toggles settings.
 - Per-character settings, counters, positions, and English/German localization.
+- Per-character identity, zone statistics, and the latest played-time response saved locally for a future sync integration; no data is uploaded by this addon.
 
-Lifetime XP is retained in saved data. Historical logs and additional lifetime XP views are not implemented. Existing saved kill counters are retained but are not used in the mob estimate.
+Lifetime XP is retained in saved data. Historical session logs and additional lifetime XP views are not implemented. Kill counters include only recognized XP-awarding mob messages while XP tracking is enabled; they are not used in the mob estimate.
+
+Zone statistics start when this version is installed. Older counters and remaining item values are attributed to an unknown zone, not reconstructed. Zone time is online wall time, including time while tracking is paused; the separate farm-session zone clock excludes stopped or disabled gold tracking. Item values follow the zone where the remaining items were looted, including later revaluations and merchant sales. Missing zone IDs and entries over the tracking limits are recorded under unknown.
+
+WoW writes character SavedVariables on logout, `/reload`, or exit, so an external reader cannot see live in-memory changes. The saved played-time sample is not advanced after its server response. If the character GUID is temporarily unavailable, it is retried; a mismatch with an existing saved GUID blocks identification until the data is reviewed. Back up the character's SavedVariables before resolving a mismatch. The data format and limitations are documented in the [contributing guide](../CONTRIBUTING.md#savedvariables-data-contract).
 
 ## Screenshots
 

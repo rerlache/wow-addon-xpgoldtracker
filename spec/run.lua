@@ -390,7 +390,7 @@ end)
 test("schema v6 migrates the chosen TSM source to every quality", function()
     local saved = { schemaVersion = 6, settings = { tsmPriceSource = "DBMarket" } }
     local w = Mock.New(saved):Load():Start(true)
-    equal(saved.schemaVersion, 8)
+    equal(saved.schemaVersion, 10)
     for quality = 0, 7 do
         local prefix = "goldPrice_q" .. quality .. "_"
         equal(w.ns.Database.GetSetting(prefix .. "DBMarket"), true)
@@ -441,7 +441,7 @@ test("SavedVariables are untouched until the matching ADDON_LOADED", function()
     w:Fire("ADDON_LOADED", "OtherAddon")
     equal(w.env.XPGoldDB, nil)
     w:Fire("ADDON_LOADED", "XPGoldTracker")
-    equal(w.env.XPGoldDB.schemaVersion, 8)
+    equal(w.env.XPGoldDB.schemaVersion, 10)
 end)
 
 test("gold income and expenses are independent and samples idempotent", function()
@@ -947,7 +947,7 @@ end
 test("schema v3 migration adds empty item totals without changing gold", function()
     local saved = populated(); saved.schemaVersion = 3
     Mock.New(saved):Load():Start(true)
-    equal(saved.schemaVersion, 8)
+    equal(saved.schemaVersion, 10)
     equal(saved.session.moneyCopper, 500); equal(saved.totals.moneyCopper, 6000)
     equal(saved.session.itemLootCount, 0); equal(saved.totals.itemValueCopper, 0)
     equal(type(saved.session.itemHoldings), "table")
@@ -957,7 +957,7 @@ test("schema v4 migration preserves historical loot as unknown", function()
     local saved = populated(); saved.schemaVersion = 4
     saved.session.itemLootCount, saved.totals.itemLootCount = 7, 40
     local w = Mock.New(saved):Load():Start(true)
-    equal(saved.schemaVersion, 8)
+    equal(saved.schemaVersion, 10)
     equal(saved.session.itemQualityCounts.unknown, 7)
     equal(saved.session.itemQualityCounts[2], 0)
     equal(saved.totals.itemLootCount, 40)
@@ -1045,7 +1045,7 @@ test("versionless and partially corrupt supported data are normalized", function
         "bad"
     }
     local w = Mock.New(saved):Load():Start(true)
-    equal(saved.schemaVersion, 8); equal(saved.totals.xp, 125)
+    equal(saved.schemaVersion, 10); equal(saved.totals.xp, 125)
     equal(saved.settings.enableGoldTracking, true)
     equal(saved.settings.xpFontSize, 20); equal(saved.settings.xpFrameWidth, 300)
     equal(w.env.XPGoldDB.session.moneyCopper, 0)
@@ -1096,6 +1096,202 @@ test("played time is unavailable until a valid answer and then advances", functi
     w:Fire("TIME_PLAYED_MSG", 50000, 3000); w:Tick(5)
     local total, level = w.ns.PlayedTime.Get()
     equal(total, 50005); equal(level, 3005)
+end)
+
+test("v8 migration preserves old counters and attributes old holdings to unknown", function()
+    local saved = {
+        schemaVersion = 8,
+        totals = { xp = 100, kills = 3, moneyCopper = 70, moneySpentCopper = 20,
+            itemLootCount = 2, itemHoldings = { [42] = { count = 2, unitPrice = 10 } } },
+        session = { xp = 40, kills = 1, moneyCopper = 30, moneySpentCopper = 5,
+            itemLootCount = 1, itemHoldings = { [42] = { count = 1, unitPrice = 10 } } },
+    }
+    Mock.New(saved):Load():Start(true)
+    equal(saved.schemaVersion, 10)
+    equal(saved.totals.xp, 100); equal(saved.totals.zones.unknown.xp, 100)
+    equal(saved.session.zones.unknown.moneyCopper, 30)
+    equal(saved.totals.zones.unknown.kills, 3)
+    equal(saved.totals.zones.unknown.itemValueCopper, 20)
+    equal(saved.session.zones.unknown.itemValueCopper, 10)
+    equal(saved.totals.zones.unknown.itemHoldings[42], 2)
+    local reload = Mock.New(saved):Load():Start(true)
+    equal(reload.env.XPGoldDB.totals.zones.unknown.xp, 100)
+    equal(saved.totals.zones.unknown.itemValueCopper, 20)
+end)
+
+test("character identity uses player GUID and retries an unavailable or secret GUID", function()
+    local w = Mock.New():Load()
+    w.guid, w.playerName, w.playerLastName = nil, "Tester", "Banker"
+    w:Start()
+    equal(w.env.XPGoldDB.character.guid, nil)
+    equal(w.env.XPGoldDB.character.name, "Tester Banker")
+    equal(w.env.XPGoldDB.character.class, "WARRIOR")
+    equal(w.env.XPGoldDB.character.faction, "Alliance")
+    equal(w.env.XPGoldDB.character.race, "Human")
+    w.guid, w.secret = "Player-1-00000001", "Player-1-00000001"
+    w:Tick(5)
+    equal(w.env.XPGoldDB.character.guid, nil)
+    w.secret = nil
+    w:Tick(5)
+    equal(w.env.XPGoldDB.character.guid, "Player-1-00000001")
+    w.playerLastName = nil
+    w:Fire("PLAYER_ENTERING_WORLD", false, false)
+    equal(w.env.XPGoldDB.character.lastName, nil)
+    equal(w.env.XPGoldDB.character.name, "Tester")
+end)
+
+test("a conflicting character GUID is never silently reassigned", function()
+    local saved = { schemaVersion = 8, character = { guid = "Player-1-00000001" }, totals = { xp = 99 } }
+    local w = Mock.New(saved):Load()
+    w.guid = "Player-1-00000002"
+    w:Start(true)
+    equal(saved.character.guid, nil)
+    equal(saved.character.identityConflict, true)
+    equal(saved.totals.xp, 99)
+    w:Fire("PLAYER_ENTERING_WORLD", false, false)
+    equal(saved.character.guid, nil)
+    assert(#w.messages > 0)
+end)
+
+test("zone counters and wall time follow events while gold sessions reset separately", function()
+    local w = Mock.New(nil, { zone = 11, zoneName = "Forest" }):Load():Start()
+    w.xp, w.money = 950, 1100
+    w:Fire("PLAYER_XP_UPDATE", "player")
+    w:Fire("PLAYER_MONEY")
+    w:Fire("CHAT_MSG_COMBAT_XP_GAIN", "Wolf dies, you gain 50 experience.")
+    w:Tick(10)
+    w.zone, w.zoneName = 22, "Town"
+    w:Fire("ZONE_CHANGED_NEW_AREA")
+    w.money = 1050; w:Fire("PLAYER_MONEY")
+    w:Tick(5)
+    w.ns:ResetGoldSession()
+    local totals, session = w.env.XPGoldDB.totals, w.env.XPGoldDB.session
+    equal(totals.zones[11].xp, 50)
+    equal(totals.zones[11].name, "Forest")
+    equal(totals.zones[11].nameLocale, "enUS")
+    equal(totals.zones[11].kills, 1)
+    equal(totals.zones[11].moneyCopper, 100)
+    equal(totals.zones[22].moneySpentCopper, 50)
+    equal(totals.zones[11].seconds, 10)
+    equal(totals.zones[22].seconds, 5)
+    equal(session.zones[11].xp, 50)
+    equal(session.zones[11].moneyCopper, 0)
+    equal(session.zones[22].moneySpentCopper, 0)
+    equal(session.zones[22].goldSeconds, 0)
+    w:Tick(3); w:Fire("PLAYER_LOGOUT")
+    equal(session.zones[22].seconds, 8)
+    equal(session.zones[22].goldSeconds, 3)
+    equal(session.endedAt, w.now)
+    equal(w.env.XPGoldDB.capturedAt, w.now)
+    local reload = Mock.New(w.env.XPGoldDB, { zone = 22 }):Load()
+    reload.now = w.now + 5
+    reload:Start(true)
+    equal(reload.env.XPGoldDB.session.endedAt, nil)
+    equal(reload.env.XPGoldDB.session.zones[22].seconds, 8)
+end)
+
+test("zone wall time continues while paused but gold session time does not", function()
+    local w = Mock.New(nil, { zone = 11 }):Load():Start()
+    w:Tick(5)
+    w.ns:SetGoldSessionRunning(false)
+    w:Tick(7)
+    w.ns:SetGoldSessionRunning(true)
+    w:Tick(3)
+    w:Fire("PLAYER_LOGOUT")
+    local zone = w.env.XPGoldDB.session.zones[11]
+    equal(zone.seconds, 15)
+    equal(zone.goldSeconds, 8)
+end)
+
+test("zone item values follow loot origin through revaluation, sale and farm reset", function()
+    local w = Mock.New(nil, { zone = 11 }):Load():Start()
+    local db = w.ns.Database
+    db.AddItemLoot(42, 2, 10, 1, 5)
+    w.zone = 22; w:Fire("ZONE_CHANGED_NEW_AREA")
+    db.AddItemLoot(42, 3, 20, 1, 5)
+    local totals, session = w.env.XPGoldDB.totals, w.env.XPGoldDB.session
+    equal(totals.itemValueCopper, 100)
+    equal(totals.zones[11].itemValueCopper, 40)
+    equal(totals.zones[22].itemValueCopper, 60)
+    equal(db.ConsumeSoldItems(42, 3), 3)
+    equal(totals.itemValueCopper, 40)
+    equal(totals.zones[11].itemValueCopper, 0)
+    equal(totals.zones[22].itemValueCopper, 40)
+    equal(session.zones[22].itemValueCopper, 40)
+    w.ns:ResetGoldSession()
+    equal(session.itemValueCopper, 0)
+    equal(session.zones[22].itemValueCopper, 0)
+    equal(totals.zones[22].itemValueCopper, 40)
+end)
+
+test("vendor sales consume old zone holdings before a newer farm session", function()
+    local w = Mock.New(nil, { zone = 11 }):Load():Start()
+    local db = w.ns.Database
+    db.AddItemLoot(42, 2, 10, 1, 5)
+    w.ns:ResetGoldSession()
+    w.zone = 22; w:Fire("ZONE_CHANGED_NEW_AREA")
+    db.AddItemLoot(42, 3, 10, 1, 5)
+    db.ConsumeSoldItems(42, 3)
+    local totals, session = w.env.XPGoldDB.totals, w.env.XPGoldDB.session
+    equal(totals.zones[11].itemValueCopper, 0)
+    equal(totals.zones[22].itemValueCopper, 20)
+    equal(session.zones[22].itemValueCopper, 20)
+    equal(totals.itemValueCopper, 20)
+end)
+
+test("zone item values respect the maximum total without exceeding it", function()
+    local w = Mock.New(nil, { zone = 11 }):Load():Start()
+    local db = w.ns.Database
+    db.AddItemLoot(42, 4503599627370495, 1, 1, 1)
+    w.zone = 22; w:Fire("ZONE_CHANGED_NEW_AREA")
+    db.AddItemLoot(43, 4503599627370497, 1, 1, 1)
+    local totals = w.env.XPGoldDB.totals
+    equal(totals.itemValueCopper, 9007199254740991)
+    equal(totals.zones[11].itemValueCopper + totals.zones[22].itemValueCopper,
+        totals.itemValueCopper)
+end)
+
+test("zone and item-origin limits explicitly fall back to unknown", function()
+    local w = Mock.New(nil, { zone = 11 }):Load():Start()
+    w.ns.Constants.MaxTrackedZones = 1
+    w.ns.Constants.MaxZoneItemEntries = 1
+    w.ns.Database.AddItemLoot(42, 1, 10, 1, 5)
+    w.ns.Database.AddItemLoot(43, 1, 20, 1, 5)
+    local totals = w.env.XPGoldDB.totals
+    equal(totals.zones[11].itemValueCopper, 10)
+    equal(totals.zones.unknown.itemValueCopper, 20)
+    w.zone = 22; w:Fire("ZONE_CHANGED_NEW_AREA")
+    w.money = 1100; w:Fire("PLAYER_MONEY")
+    equal(totals.zones.unknown.moneyCopper, 100)
+    equal(totals.zones[22], nil)
+    assert(#w.messages >= 2)
+end)
+
+test("missing and secret zone samples are recorded as unknown", function()
+    local w = Mock.New():Load():Start()
+    w.money = 1100; w:Fire("PLAYER_MONEY")
+    w.zone, w.secret = 42, 42
+    w:Fire("ZONE_CHANGED_NEW_AREA")
+    w.money = 1150; w:Fire("PLAYER_MONEY")
+    equal(w.env.XPGoldDB.totals.zones.unknown.moneyCopper, 150)
+    equal(w.env.XPGoldDB.totals.zones[42], nil)
+end)
+
+test("played replies persist their original sample and never invent a level clock", function()
+    local w = Mock.New():Load():Start()
+    equal(w.env.XPGoldDB.played, nil)
+    w:Fire("TIME_PLAYED_MSG", 50000, 3000)
+    w:Tick(10)
+    local played = w.env.XPGoldDB.played
+    equal(played.totalSeconds, 50000); equal(played.levelSeconds, 3000)
+    equal(played.level, 10); equal(played.receivedAt, 10000)
+    w.ns.PlayedTime.Request()
+    w:Fire("PLAYER_LEVEL_UP", 11)
+    w:Fire("TIME_PLAYED_MSG", 50020, 3010)
+    played = w.env.XPGoldDB.played
+    equal(played.totalSeconds, 50020)
+    equal(played.levelSeconds, nil); equal(played.level, nil)
+    equal(played.receivedAt, 10010)
 end)
 
 test("callbacks are deduplicated and errors reach the WoW error handler", function()

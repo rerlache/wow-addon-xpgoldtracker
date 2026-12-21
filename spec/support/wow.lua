@@ -13,6 +13,11 @@ function Mock.New(saved, options)
         xp = 900,
         xpMax = 1000,
         level = 10,
+        guid = "Player-1-00000001",
+        playerName = "Tester",
+        realm = "Forever",
+        zone = options.zone,
+        zoneName = options.zoneName,
         frames = {},
         timers = {},
         messages = {},
@@ -42,7 +47,14 @@ function Mock.New(saved, options)
     env.UnitXPMax = function() return world.xpMax end
     env.GetXPExhaustion = function() return world.restedXP end
     env.UnitLevel = function() return world.level end
-    env.UnitName = function() return "Tester" end
+    env.UnitName = function() return world.playerName end
+    env.UnitFullName = function() return world.playerName, world.playerLastName end
+    env.UnitGUID = function() return world.guid end
+    env.GetRealmName = function() return world.realm end
+    env.UnitFactionGroup = function() return "Alliance", "Alliance" end
+    env.UnitRace = function() return "Human", "Human" end
+    env.C_Map = { GetBestMapForUnit = function() return world.zone end }
+    env.GetRealZoneText = function() return world.zoneName end
     env.GetMaxPlayerLevel = function() return 60 end
     env.RequestTimePlayed = function() world.requests = world.requests + 1 end
     env.C_Item = {

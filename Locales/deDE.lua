@@ -122,6 +122,9 @@ ns.Locales.deDE = {
     ADDON_DETECTION_ERROR = "Installierte Preis-Addons konnten nicht geprüft werden.",
     FONT_ERROR = "Schriftart %s konnte nicht geladen werden. Die Standardschrift wird verwendet.",
     EVENT_ERROR = "Ereignisregistrierung fehlgeschlagen (%s). Soweit möglich wird ersatzweise regelmäßig abgefragt.",
+    ZONE_TRACKING_LIMIT = "Zonenlimit erreicht; weitere Zonen werden als unbekannt erfasst.",
+    ZONE_ITEM_TRACKING_LIMIT = "Limit für Zonen-Items erreicht; weitere Itemwerte werden unbekannt zugeordnet.",
+    CHARACTER_IDENTITY_ERROR = "Die gespeicherte Charakter-GUID weicht vom aktuellen Charakter ab. Synchronisierung erst nach Prüfung der Daten aktivieren.",
     DATABASE_ERROR =
     "Die gespeicherten Daten haben ein nicht unterstütztes Schema. Die Erfassung ist deaktiviert; die Daten wurden nicht überschrieben.",
     DATABASE_REPAIRED = "Ungültige Speicherfelder wurden repariert; gültige Zähler und Einstellungen bleiben erhalten.",

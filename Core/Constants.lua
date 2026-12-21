@@ -1,8 +1,10 @@
 local addonName, ns = ...
 
 ns.Constants = {
-    SchemaVersion = 8,
+    SchemaVersion = 10,
     MaxTrackedItemTypes = 500,
+    MaxTrackedZones = 500,
+    MaxZoneItemEntries = 5000,
     Icon = ("Interface\\AddOns\\%s\\Media\\XPGoldTracker"):format(addonName),
     MinimapRadius = 104,
     FontChoices = {

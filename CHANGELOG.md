@@ -2,6 +2,7 @@
 
 ## 1.1.0
 
+- Save per-character GUID and metadata, bounded per-zone tracking, session save times, and the latest played-time sample for a future read-only sync integration.
 - Split XP and gold tracking into independently configurable modules with dynamically registered events.
 - Add XP and gold hourly rates that exclude time while tracking is disabled.
 - Estimate eligible item values using optional Auctionator and TradeSkillMaster prices, with vendor-price safeguards and sale reconciliation.

@@ -5,6 +5,18 @@ local frame = CreateFrame("Frame") -- Infrastructure only; no visual Core widget
 local handlers, registered = {}, {}
 local fallbackMoney, fallbackXP, worldEntered = false, false, false
 local fallbackTicker
+local identityTicker
+
+local function updateCharacter()
+    local character = ns.API.GetCharacter()
+    ns.Database.UpdateCharacter(character)
+    if character.guid and identityTicker then
+        identityTicker:Cancel()
+        identityTicker = nil
+    elseif not character.guid and not identityTicker then
+        identityTicker = C_Timer.NewTicker(5, updateCharacter)
+    end
+end
 
 local function onEvent(_, event, ...)
     local handler = handlers[event]
@@ -46,11 +58,17 @@ local function enterWorld(initialLogin, reloadingUI)
             return
         end
         if initialLogin and not reloadingUI then ns.Database.ResetSession() end
+        ns.Database.ResumeSession()
         ns.Tracking.ResetBaselines()
         worldEntered, ns.started = true, true
+        updateCharacter()
+        ns.Zones.Refresh()
         ns.Tracking.RequestPendingItemData()
         ns.PlayedTime.Request()
         ns:FireCallback("WORLD_READY")
+    else
+        updateCharacter()
+        ns.Zones.Refresh()
     end
     ns:FireCallback("SAFE_UI_READY")
 end
@@ -68,9 +86,15 @@ local function levelUp(newLevel)
     ns.PlayedTime.LevelUp()
 end
 local function safeUI() ns:FireCallback("SAFE_UI_READY") end
+local function zoneChanged()
+    if ns.started then ns.Zones.Refresh() end
+end
 local function logout()
     ns.Tracking.TrackMoney()
     ns.Tracking.TrackXP()
+    ns.Zones.Stop()
+    if identityTicker then identityTicker:Cancel(); identityTicker = nil end
+    if ns.started then ns.Database.EndSession(time()) end
 end
 
 local function configureTrackingEvents()
@@ -130,6 +154,9 @@ local function addonLoaded(loadedName)
     Events.Register("PLAYER_ENTERING_WORLD", enterWorld)
     Events.Register("PLAYER_REGEN_ENABLED", safeUI)
     Events.Register("PLAYER_LOGOUT", logout)
+    Events.Register("ZONE_CHANGED_NEW_AREA", zoneChanged)
+    Events.Register("ZONE_CHANGED", zoneChanged)
+    Events.Register("ZONE_CHANGED_INDOORS", zoneChanged)
     Events.Register("TIME_PLAYED_MSG", ns.PlayedTime.Receive)
     Events.Register("UPDATE_EXHAUSTION", restedXPChanged)
     Events.Register("PLAYER_UPDATE_RESTING", restedXPChanged)

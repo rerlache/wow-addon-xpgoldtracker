@@ -115,6 +115,7 @@ end
 
 function Tracking.TrackMoney()
     if not ns.started then return end
+    ns.Zones.Refresh()
     local money = ns.API.GetMoney()
     local previous = lastMoney
     lastMoney = money
@@ -140,6 +141,7 @@ function Tracking.TrackLootMessage(message)
     if not ns.started or not ns.Database.GetSetting("enableGoldTracking") then return end
     local itemID, quantity, link = parseLootMessage(message)
     if not itemID then return end
+    ns.Zones.Refresh()
     local price, quality, vendorPrice = ns.API.GetItemDetails(itemID, link)
     if ns.Database.AddItemLoot(itemID, quantity, price, quality, vendorPrice) then
         pendingBagValuation[itemID] = link

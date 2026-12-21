@@ -38,6 +38,9 @@ function PlayedTime.Receive(total, level)
     -- Ignore level-time answers requested on an older level.
     if not requestCrossedLevel and pendingLevel ~= nil and pendingLevel == ns.API.GetUnitLevel() then
         levelBase, levelReceivedAt = level, time()
+        ns.Database.SetPlayed(total, level, pendingLevel, receivedAt)
+    else
+        ns.Database.SetPlayed(total, nil, nil, receivedAt)
     end
     pending = false
     ns:FireCallback("PLAYED_TIME_CHANGED")

@@ -111,6 +111,9 @@ function Tracking.TrackMobXP(message, _, _, _, _, _, _, _, _, _, lineID)
                 mobLineNext = mobLineNext % 32 + 1
             end
             mobSum = mobSum - (mobSamples[mobNext] or 0) + xp
+            ns.Zones.Refresh()
+            ns.Database.AddData("totals", "kills", 1)
+            ns.Database.AddData("session", "kills", 1)
             mobSamples[mobNext] = xp
             mobNext = mobNext % 10 + 1
             mobCount = math.min(10, mobCount + 1)
@@ -129,6 +132,7 @@ end
 
 function Tracking.TrackXP()
     if not ns.started then return end
+    ns.Zones.Refresh()
     local xp, maximum, level = ns.API.GetUnitXP(), ns.API.GetUnitXPMax(), ns.API.GetUnitLevel()
     if xp == nil or maximum == nil or level == nil then
         local hadBaseline = lastXP ~= nil
@@ -167,6 +171,7 @@ end
 local function deferredXP()
     xpQueued = false
     Tracking.TrackXP()
+    ns.Database.UpdateCharacter(ns.API.GetCharacter())
 end
 function Tracking.QueueXP()
     if xpQueued then return end
