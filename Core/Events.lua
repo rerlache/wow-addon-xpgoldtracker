@@ -6,16 +6,24 @@ local handlers, registered = {}, {}
 local fallbackMoney, fallbackXP, worldEntered = false, false, false
 local fallbackTicker
 local identityTicker
+local initializationTicker
+local pendingInitialLogin, pendingReload, pendingWorld
+local initialize
 
 local function updateCharacter()
     local character = ns.API.GetCharacter()
-    ns.Database.UpdateCharacter(character)
+    if not ns.Database.UpdateCharacter(character) then
+        ns.started = false
+        if identityTicker then identityTicker:Cancel(); identityTicker = nil end
+        return false
+    end
     if character.guid and identityTicker then
         identityTicker:Cancel()
         identityTicker = nil
     elseif not character.guid and not identityTicker then
         identityTicker = C_Timer.NewTicker(5, updateCharacter)
     end
+    return true
 end
 
 local function onEvent(_, event, ...)
@@ -47,6 +55,13 @@ local function pollFallback()
 end
 
 local function enterWorld(initialLogin, reloadingUI)
+    if not ns.Database.IsReady() then
+        if not pendingWorld then
+            pendingInitialLogin, pendingReload, pendingWorld = initialLogin, reloadingUI, true
+        end
+        initialize()
+        return
+    end
     ns:Debug("PLAYER_ENTERING_WORLD", initialLogin, reloadingUI)
     if not worldEntered then
         if type(initialLogin) ~= "boolean" or type(reloadingUI) ~= "boolean" then
@@ -57,17 +72,17 @@ local function enterWorld(initialLogin, reloadingUI)
             ns:WarnOnce("LIFECYCLE_ERROR")
             return
         end
+        if not updateCharacter() then return end
         if initialLogin and not reloadingUI then ns.Database.ResetSession() end
         ns.Database.ResumeSession()
         ns.Tracking.ResetBaselines()
         worldEntered, ns.started = true, true
-        updateCharacter()
         ns.Zones.Refresh()
         ns.Tracking.RequestPendingItemData()
         ns.PlayedTime.Request()
         ns:FireCallback("WORLD_READY")
     else
-        updateCharacter()
+        if not updateCharacter() then return end
         ns.Zones.Refresh()
     end
     ns:FireCallback("SAFE_UI_READY")
@@ -90,6 +105,7 @@ local function zoneChanged()
     if ns.started then ns.Zones.Refresh() end
 end
 local function logout()
+    if not ns.started then return end
     ns.Tracking.TrackMoney()
     ns.Tracking.TrackXP()
     ns.Zones.Stop()
@@ -147,11 +163,20 @@ local function configureInteractionEvents()
     end
 end
 
-local function addonLoaded(loadedName)
-    if loadedName ~= addonName then return end
-    Events.Unregister("ADDON_LOADED")
-    if not ns.Database.Initialize() then return end
-    Events.Register("PLAYER_ENTERING_WORLD", enterWorld)
+initialize = function()
+    if ns.Database.IsReady() then return end
+    local ok, reason = ns.Database.Initialize()
+    if not ok then
+        if reason == "waiting" and not initializationTicker then
+            ns:WarnOnce("CHARACTER_GUID_WAIT")
+            initializationTicker = C_Timer.NewTicker(5, initialize)
+        elseif reason ~= "waiting" and initializationTicker then
+            initializationTicker:Cancel()
+            initializationTicker = nil
+        end
+        return
+    end
+    if initializationTicker then initializationTicker:Cancel(); initializationTicker = nil end
     Events.Register("PLAYER_REGEN_ENABLED", safeUI)
     Events.Register("PLAYER_LOGOUT", logout)
     Events.Register("ZONE_CHANGED_NEW_AREA", zoneChanged)
@@ -164,6 +189,18 @@ local function addonLoaded(loadedName)
     configureTrackingEvents()
     configureInteractionEvents()
     ns:FireCallback("DATABASE_READY")
+    if pendingWorld then
+        local initialLogin, reloadingUI = pendingInitialLogin, pendingReload
+        pendingWorld = false
+        enterWorld(initialLogin, reloadingUI)
+    end
+end
+
+local function addonLoaded(loadedName)
+    if loadedName ~= addonName then return end
+    Events.Unregister("ADDON_LOADED")
+    Events.Register("PLAYER_ENTERING_WORLD", enterWorld)
+    initialize()
 end
 ns:RegisterCallback("SETTINGS_CHANGED", function(key)
     if key == "enableXPTracking" or key == "enableGoldTracking" then configureTrackingEvents() end

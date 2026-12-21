@@ -37,7 +37,10 @@ function Mock.New(saved, options)
     local env = setmetatable({}, { __index = _G })
     env._G = env
     env.XPGoldTracker = nil
-    env.XPGoldDB = saved
+    env.XPGoldDB = options.legacy
+    env.XPGoldTrackerDB = options.account or (saved and {
+        schemaVersion = 1, chars = { ["Player-1-00000001"] = saved },
+    })
     env.SlashCmdList = {}
     env.time = function() return world.now end
     env.GetTime = env.time
@@ -352,6 +355,10 @@ function Mock.New(saved, options)
     world.categories = categories
     world.env = env
     world.ns = {}
+    function world:Data()
+        local account = env.XPGoldTrackerDB
+        return account and account.chars and account.chars[self.guid]
+    end
     function world:Load()
         for line in io.lines("XPGoldTracker.toc") do
             local path = line:match("^%s*([^#%s].-)%s*$")

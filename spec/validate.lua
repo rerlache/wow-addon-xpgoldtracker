@@ -28,6 +28,7 @@ end
 assert(metadata.Interface == "16001", "Target must remain Forever Interface 16001")
 assert(metadata.Title == "XPGoldTracker" and metadata["Title-deDE"] == "XPGoldTracker", "Incorrect addon title")
 assert(metadata.SavedVariablesPerCharacter == "XPGoldDB", "Character data scope changed")
+assert(metadata.SavedVariables == "XPGoldTrackerDB", "Account data scope missing")
 assert(metadata.OptionalDeps == "Auctionator, TradeSkillMaster", "Pricing addon dependencies missing")
 assert(metadata["X-Curse-Project-ID"] ~= "999999", "Remove the placeholder project ID")
 local iconPath = assert(metadata.IconTexture, "Missing IconTexture"):match("^Interface\\AddOns\\XPGoldTracker\\(.+)$")

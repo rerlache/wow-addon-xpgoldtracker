@@ -29,13 +29,13 @@ Forever uses a modern Retail/Midnight-based engine, not Classic Era. This addon 
 - A separate settings window opened from the minimap, GoldFrame, or slash commands without opening the game menu when closed.
 - Draggable minimap button outside the rim: left-click toggles both windows; right-click toggles settings.
 - Per-character settings, counters, positions, and English/German localization.
-- Per-character identity, zone statistics, and the latest played-time response saved locally for a future sync integration; no data is uploaded by this addon.
+- Account-wide SavedVariables containing GUID-keyed character identity, zone statistics, and the latest played-time response; no data is uploaded by this addon.
 
 Lifetime XP is retained in saved data. Historical session logs and additional lifetime XP views are not implemented. Kill counters include only recognized XP-awarding mob messages while XP tracking is enabled; they are not used in the mob estimate.
 
 Zone statistics start when this version is installed. Older counters and remaining item values are attributed to an unknown zone, not reconstructed. Zone time is online wall time, including time while tracking is paused; the separate farm-session zone clock excludes stopped or disabled gold tracking. Item values follow the zone where the remaining items were looted, including later revaluations and merchant sales. Missing zone IDs and entries over the tracking limits are recorded under unknown.
 
-WoW writes character SavedVariables on logout, `/reload`, or exit, so an external reader cannot see live in-memory changes. The saved played-time sample is not advanced after its server response. If the character GUID is temporarily unavailable, it is retried; a mismatch with an existing saved GUID blocks identification until the data is reviewed. Back up the character's SavedVariables before resolving a mismatch. The data format and limitations are documented in the [contributing guide](../CONTRIBUTING.md#savedvariables-data-contract).
+WoW writes account SavedVariables on logout, `/reload`, or exit, so an external reader cannot see live in-memory changes. Data is stored in `WTF/Account/<account>/SavedVariables/XPGoldTracker.lua` under `XPGoldTrackerDB.chars[guid]`. The saved played-time sample is not advanced after its server response. If the GUID is unavailable, tracking pauses and retries; a conflicting saved identity blocks loading until reviewed. Back up SavedVariables before resolving a mismatch. The data format and limitations are documented in the [contributing guide](../CONTRIBUTING.md#savedvariables-data-contract). Sync tools must support the new account-wide format.
 
 ## Screenshots
 
@@ -88,6 +88,10 @@ WoW writes character SavedVariables on logout, `/reload`, or exit, so an externa
 
 Extract the release archive into the Forever client's `Interface/AddOns` directory. The resulting addon folder must be named **XPGoldTracker**, containing [XPGoldTracker.toc](../XPGoldTracker.toc) directly inside it. The GitHub repository name `wow-addon-xpgoldtracker` is not the installation folder name.
 
+### Upgrading from per-character XPGoldTracker data
+
+Exit WoW and back up the `WTF` folder before updating. Log in once with each character and log out or `/reload` to copy its old `XPGoldDB` into the account-wide file. The old per-character file is retained as a backup; the account entry takes precedence if it already exists and is never automatically merged. A conflicting GUID stops migration and requires manual review. Characters not yet logged in remain only in their old files.
+
 ### Upgrading from XPGoldGained
 
 WoW associates per-character SavedVariables **files** with the addon folder name. The Lua variable remains `XPGoldDB`, but renaming the addon does **not** make WoW automatically load the old addon's file.
@@ -96,7 +100,7 @@ WoW associates per-character SavedVariables **files** with the addon folder name
 2. For each character, find the old file at `<Forever client>/WTF/Account/<account>/<realm>/<character>/SavedVariables/XPGoldGained.lua`.
 3. If `XPGoldTracker.lua` does **not** already exist in that same directory, **copy** `XPGoldGained.lua` to `XPGoldTracker.lua`. Leave the old file intact as a backup. Do not edit the `XPGoldDB` variable inside it. If the new file already exists, do not overwrite or merge it automatically; back up both files and decide which data to keep first.
 4. Install the new `XPGoldTracker` folder and remove or disable the old `XPGoldGained` addon to avoid duplicate tracking and slash-command conflicts. Do not delete the old SavedVariables file.
-5. Start WoW and check each migrated character's lifetime totals, settings, and frame positions. A login starts a new session as described below.
+5. Start WoW and check each migrated character's lifetime totals, settings, and frame positions. Each login also copies that character into the account-wide file as described above. A login starts a new session as described below.
 
 Fresh installations need no migration. Until the file is copied, the new addon starts with fresh character data; it cannot read the old addon's SavedVariables file by itself.
 

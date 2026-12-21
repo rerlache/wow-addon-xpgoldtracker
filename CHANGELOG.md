@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Store characters together in account-wide SavedVariables, keyed by GUID; copy existing per-character data on each character's first login.
+- Pause initialization until a GUID is available and preserve conflicting or already-migrated data without merging.
+
 ## 2.0.0
 
 - Prepare local per-character data for a future read-only sync integration; no data is uploaded.
