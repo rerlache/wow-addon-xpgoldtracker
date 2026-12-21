@@ -1365,6 +1365,29 @@ test("locale keys stay synchronized and other locales use English fallback", fun
     equal(de.ns.Utils.FormatNumber(1234567), "1.234.567")
 end)
 
+test("missing locale keys do not recurse and translations fall back to English", function()
+    for _, locale in ipairs({ "enUS", "deDE", "frFR" }) do
+        local w = Mock.New(nil, { locale = locale }):Load()
+        equal(w.ns.L.MISSING_TRANSLATION, "MISSING_TRANSLATION")
+        if locale == "deDE" then
+            w.ns.Locales.deDE.HELP = nil
+            equal(w.ns.L.HELP, w.ns.Locales.enUS.HELP)
+        end
+    end
+end)
+
+test("sync commands show localized messages instead of missing keys", function()
+    for _, locale in ipairs({ "enUS", "deDE" }) do
+        local w = Mock.New(nil, { locale = locale }):Load():Start()
+        w.ns.Commands.Sync("connection")
+        equal(w.env.XPGoldTrackerDB.syncConnectionId, "connection")
+        assert(w.messages[#w.messages]:find(w.ns.L.SYNC_ENABLED, 1, true))
+        w.ns.Commands.Sync("off")
+        equal(w.env.XPGoldTrackerDB.syncConnectionId, nil)
+        assert(w.messages[#w.messages]:find(w.ns.L.SYNC_DISABLED, 1, true))
+    end
+end)
+
 test("gold baseline is committed before callbacks can reenter tracking", function()
     local w = Mock.New():Load():Start()
     w.ns:RegisterCallback("TRACKING_CHANGED", function() w.ns.Tracking.TrackMoney() end)

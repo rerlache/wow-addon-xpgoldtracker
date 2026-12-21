@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fix missing sync command messages and prevent recursion when a translation is missing.
 - Store characters together in account-wide SavedVariables, keyed by GUID; copy existing per-character data on each character's first login.
 - Pause initialization until a GUID is available and preserve conflicting or already-migrated data without merging.
 

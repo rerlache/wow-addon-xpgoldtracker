@@ -112,6 +112,8 @@ ns.Locales.deDE = {
     HELP =
     "Befehle: /xgt config | toggle | xp | gold | reset | debug | bug | feature. Aliasse: /xgto, /xgtxp, /xgtgold [reset]; /xgg-Aliasse bleiben verfügbar. Reset löscht nur Gold- und Itemstatistiken der Farm-Sitzung.",
     UNKNOWN_COMMAND = "Unbekannter Befehl. Hilfe mit /xgt help.",
+    SYNC_ENABLED = "Sync für diese Verbindung aktiviert. Mit /reload die Auswahl speichern.",
+    SYNC_DISABLED = "Sync deaktiviert. Mit /reload die Auswahl speichern.",
     DEBUG_STATE = "Debug-Ausgaben: %s",
     ON = "an",
     OFF = "aus",

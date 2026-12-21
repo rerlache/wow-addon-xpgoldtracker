@@ -116,6 +116,8 @@ ns.Locales.enUS = {
     HELP =
     "Commands: /xgt config | toggle | xp | gold | reset | debug | bug | feature. Aliases: /xgto, /xgtxp, /xgtgold [reset]; /xgg aliases remain available. Reset clears farm-session gold and item stats only.",
     UNKNOWN_COMMAND = "Unknown command. Use /xgt help.",
+    SYNC_ENABLED = "Sync enabled for this connection. Use /reload to save your choice.",
+    SYNC_DISABLED = "Sync disabled. Use /reload to save your choice.",
     DEBUG_STATE = "Debug logging: %s",
     ON = "on",
     OFF = "off",

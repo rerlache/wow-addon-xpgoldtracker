@@ -1,7 +1,7 @@
 local addonName, ns = ...
 ns.name = addonName
 local locale = ns.Locales[GetLocale()] or {}
-ns.L = setmetatable(locale, { __index = function(_, key) return ns.Locales.enUS[key] or key end })
+ns.L = setmetatable(locale, { __index = function(_, key) return rawget(ns.Locales.enUS, key) or key end })
 
 local callbacks, warned = {}, {}
 
