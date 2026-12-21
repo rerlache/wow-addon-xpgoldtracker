@@ -556,6 +556,53 @@ test("uncached vendor price is loaded later for tracked remaining loot", functio
     equal(w.env.XPGoldDB.session.itemValueCopper, 50)
 end)
 
+test("item data events ignore untracked items and process reentrant tracked loads once", function()
+    local w = Mock.New(nil, { installedAddons = { Auctionator = true } }):Load():Start()
+    local first, second, unrelated = 1011, 1012, 1013
+    for _, id in ipairs({ first, second, unrelated }) do
+        local link = "|Hitem:" .. id .. ":0|h[Item]|h"
+        w.items[id] = { name = "Item", link = link, quality = 2, sellPrice = 10 }
+        if id ~= unrelated then w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF, link)) end
+    end
+    local calls, marketAvailable = {}, false
+    w.env.Auctionator = { API = { v1 = { GetAuctionPriceByItemLink = function(_, link)
+        local id = tonumber(link:match("item:(%d+)"))
+        calls[id] = (calls[id] or 0) + 1
+        assert(calls[id] <= 4, "recursive price lookup")
+        w:Fire("ITEM_DATA_LOAD_RESULT", id, true)
+        if id == first then w:Fire("ITEM_DATA_LOAD_RESULT", second, true) end
+        if id == second then w:Fire("ITEM_DATA_LOAD_RESULT", first, true) end
+        if marketAvailable then return id == first and 100 or 200 end
+    end } } }
+    w:Fire("ITEM_DATA_LOAD_RESULT", unrelated, true)
+    equal(calls[unrelated], nil)
+    w:Fire("ITEM_DATA_LOAD_RESULT", first, true)
+    equal(calls[first], 1)
+    equal(calls[second], 1)
+    equal(w.ns:GetSnapshot().sessionItemValue, 20)
+    marketAvailable = true
+    w:Fire("ITEM_DATA_LOAD_RESULT", first, true)
+    equal(calls[first], 2)
+    equal(calls[second], 2)
+    equal(w.ns:GetSnapshot().sessionItemValue, 300)
+end)
+
+test("item load processing recovers after an error", function()
+    local w = Mock.New():Load():Start()
+    local id, link = 1014, "|Hitem:1014:0|h[Item]|h"
+    w.items[id] = { name = "Item", link = link, quality = 2, sellPrice = 10 }
+    w:Fire("CHAT_MSG_LOOT", string.format(w.env.LOOT_ITEM_SELF, link))
+    local setItemPrice = w.ns.Database.SetItemPrice
+    w.ns.Database.SetItemPrice = function() error("item update failed") end
+    local ok, err = pcall(w.Fire, w, "ITEM_DATA_LOAD_RESULT", id, true)
+    equal(ok, false)
+    assert(tostring(err):find("item update failed", 1, true))
+    w.ns.Database.SetItemPrice = setItemPrice
+    w.items[id].sellPrice = 20
+    w:Fire("ITEM_DATA_LOAD_RESULT", id, true)
+    equal(w.ns:GetSnapshot().sessionItemValue, 20)
+end)
+
 test("loot qualities display colored labels and remaining copper values", function()
     local w = Mock.New():Load():Start()
     for quality = 0, 7 do

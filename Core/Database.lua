@@ -359,6 +359,13 @@ function Database.GetPendingQualityIDs()
     return ids
 end
 
+function Database.HasTrackedItemData(itemID)
+    if not ready then return false end
+    return db.totals.itemHoldings[itemID] ~= nil
+        or db.session.itemHoldings[itemID] ~= nil
+        or db.session.itemQualityPending[itemID] ~= nil
+end
+
 local function setItemPrice(itemID, unitPrice, vendorPrice, dirty)
     if not ready then return false end
     itemID, unitPrice = U.NonNegative(itemID), U.NonNegative(unitPrice)

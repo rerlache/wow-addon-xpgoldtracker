@@ -3,6 +3,8 @@ local Tracking = ns.Tracking
 local lastMoney
 local itemCounts = {}
 local pendingBagValuation = {}
+local pendingItemLoads, processedItemLoads = {}, {}
+local processingItemLoads = false
 local merchantOpen, merchantClosing, saleReconcileQueued = false, false, false
 local vendorMoneyDelta, pendingSaleCounts = 0, {}
 local saleExpiryGeneration = 0
@@ -147,13 +149,31 @@ function Tracking.TrackLootMessage(message)
     end
 end
 
+local function processItemLoads()
+    -- Price APIs can synchronously fire item-load events, including for the item being processed.
+    while next(pendingItemLoads) do
+        local itemID = next(pendingItemLoads)
+        pendingItemLoads[itemID], processedItemLoads[itemID] = nil, true
+        if ns.Database.HasTrackedItemData(itemID) then
+            local price, quality, vendorPrice = ns.API.GetItemDetails(itemID)
+            local changed = price ~= nil and ns.Database.SetItemPrice(itemID, price, vendorPrice)
+            if quality ~= nil and ns.Database.ResolveItemQuality(itemID, quality) then changed = true end
+            if changed then ns:FireCallback("TRACKING_CHANGED") end
+        end
+    end
+end
+
 function Tracking.ItemDataLoaded(itemID, success)
     itemID = ns.Utils.NonNegative(itemID)
-    if not ns.started or not success or not itemID then return end
-    local price, quality, vendorPrice = ns.API.GetItemDetails(itemID)
-    local changed = price ~= nil and ns.Database.SetItemPrice(itemID, price, vendorPrice)
-    if quality ~= nil and ns.Database.ResolveItemQuality(itemID, quality) then changed = true end
-    if changed then ns:FireCallback("TRACKING_CHANGED") end
+    if not ns.started or not success or not itemID or processedItemLoads[itemID]
+        or not ns.Database.HasTrackedItemData(itemID) then return end
+    pendingItemLoads[itemID] = true
+    if processingItemLoads then return end
+    processingItemLoads = true
+    local ok, err = pcall(processItemLoads)
+    processingItemLoads = false
+    pendingItemLoads, processedItemLoads = {}, {}
+    if not ok then error(err, 0) end
 end
 
 function Tracking.RequestPendingItemData()
