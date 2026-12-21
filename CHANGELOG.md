@@ -1,8 +1,12 @@
 # Changelog
 
-## 1.1.0
+## 2.0.0
 
-- Save per-character GUID and metadata, bounded per-zone tracking, session save times, and the latest played-time sample for a future read-only sync integration.
+- Prepare local per-character data for a future read-only sync integration; no data is uploaded.
+- Save character GUID and metadata, retry missing GUIDs, and flag conflicting identities.
+- Track XP, gold, recognized kills, loot, and time by zone, with bounded storage and unknown-zone fallback.
+- Attribute remaining item values to their loot zones, including revaluations and merchant sales.
+- Persist the latest played-time response and session save times; migrate existing SavedVariables without losing counters.
 - Split XP and gold tracking into independently configurable modules with dynamically registered events.
 - Add XP and gold hourly rates that exclude time while tracking is disabled.
 - Estimate eligible item values using optional Auctionator and TradeSkillMaster prices, with vendor-price safeguards and sale reconciliation.

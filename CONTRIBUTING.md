@@ -78,13 +78,13 @@ The release workflow rejects lightweight tags and unsupported tag formats, extra
 
 ### Pre-releases
 
-Annotated `vMAJOR.MINOR.PATCH-alpha`, `-beta`, or `-rc` tags (optionally numbered, for example `v1.1.0-rc.2`) run the same validation and tests but only create a GitHub pre-release with the `XPGoldTracker-<version>-<suffix>.zip` archive. They never upload to CurseForge and do not require `CF_API_TOKEN`. The base version must still match the source TOC `## Version` (which stays `MAJOR.MINOR.PATCH`) and the top changelog entry. Only the TOC inside the pre-release archive contains the full version suffix. To build that archive locally, use `pwsh -File scripts/Package.ps1 -PrereleaseTag v1.1.0-alpha.1`, replacing the tag with one matching the source TOC.
+Annotated `vMAJOR.MINOR.PATCH-alpha`, `-beta`, or `-rc` tags (optionally numbered, for example `v2.0.0-rc.2`) run the same validation and tests but only create a GitHub pre-release with the `XPGoldTracker-<version>-<suffix>.zip` archive. They never upload to CurseForge and do not require `CF_API_TOKEN`. The base version must still match the source TOC `## Version` (which stays `MAJOR.MINOR.PATCH`) and the top changelog entry. Only the TOC inside the pre-release archive contains the full version suffix. To build that archive locally, use `pwsh -File scripts/Package.ps1 -PrereleaseTag v2.0.0-alpha.1`, replacing the tag with one matching the source TOC.
 
-After a stable `vMAJOR.MINOR.PATCH` release has been published successfully, the workflow deletes that version's pre-releases and their tags (for example `v1.1.0-alpha.1` and `v1.1.0-rc.2` when `v1.1.0` is released). Other versions are untouched. Cleanup problems only produce warnings and never fail the release; run `git fetch --prune --prune-tags` to remove the deleted tags locally.
+After a stable `vMAJOR.MINOR.PATCH` release has been published successfully, the workflow deletes that version's pre-releases and their tags (for example `v2.0.0-alpha.1` and `v2.0.0-rc.2` when `v2.0.0` is released). Other versions are untouched. Cleanup problems only produce warnings and never fail the release; run `git fetch --prune --prune-tags` to remove the deleted tags locally.
 
 ```powershell
-git tag -a v1.1.0-alpha.1 -m "1.1.0 alpha 1"
-git push origin v1.1.0-alpha.1
+git tag -a v2.0.0-alpha.1 -m "2.0.0 alpha 1"
+git push origin v2.0.0-alpha.1
 ```
 
 ### Required Forever smoke test before release
