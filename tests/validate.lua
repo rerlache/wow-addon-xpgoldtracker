@@ -3,7 +3,7 @@
 local io, loadfile = io, loadfile
 local expected = {
     "Locales/enUS.lua", "Locales/deDE.lua", "Core/Constants.lua", "Core/Utils.lua",
-    "Core/Init.lua", "Core/Compatibility.lua", "Core/Database.lua", "Modules/Zones/ZoneTracking.lua",
+    "Core/Init.lua", "Core/Compatibility.lua", "Core/Database.lua", "Core/Sync.lua", "Modules/Zones/ZoneTracking.lua",
     "Modules/XP/XPTracking.lua", "Modules/Gold/GoldTracking.lua",
     "Modules/Sessions/PlayedTime.lua", "Core/Events.lua", "Core/Feedback.lua",
     "Modules/Commands/SlashCommands.lua",

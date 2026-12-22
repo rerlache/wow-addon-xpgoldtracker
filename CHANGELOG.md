@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Replace the conflicting `/rhaddonSync` command with `/xgtsync` and add UUID validation, status/off/reset actions, and shared sync connection management.
+- Add a Web Synchronization settings page with connection status, connect/disconnect controls, and confirmed reset.
+
 ## 2.1.0
 
 - Remove the discontinued RHToolsCore adapter; existing SavedVariables and external readers remain supported.

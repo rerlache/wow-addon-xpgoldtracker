@@ -30,13 +30,17 @@ Upgrading from **XPGoldGained**? Your saved data is not transferred automaticall
 | `/xgt reset` | Start a new gold farm session (XP and lifetime totals are kept) |
 | `/xgt bug` / `/xgt feature` | Report a bug or suggest a feature |
 | `/xgt help` | Show all commands |
+| `/xgtsync <UUID>` | Connect web synchronization with a UUID |
+| `/xgtsync off` | Disconnect web synchronization |
+| `/xgtsync status` | Show the current connection status |
+| `/xgtsync reset` | Reset the web synchronization connection |
 
 ## Tips
 
 - **Click through frames:** lock a frame in its settings or right-click menu. Locked frames let clicks pass through; hold Alt (configurable under General settings) to move them or open their menu.
 - **Session:** `/reload` keeps your session; logging in again starts a new one.
 - **Saved data:** WoW writes the character's data to disk on logout, reload, or exit. Zone durations are wall time; the separate farm clock excludes stopped or disabled gold tracking.
-- **Sync:** an external reader can use the saved data after WoW writes it. Snapshots are cumulative, not deltas; repeated snapshots must never be added together.
+- **Sync:** use `/xgtsync <UUID>` to connect, `/xgtsync off` to disconnect, `/xgtsync status` for status, or `/xgtsync reset` to clear the connection. The same controls are available under Settings → Web Synchronization. An external reader can use the saved data after WoW writes it. RHWoWSync is optional and the addon remains fully standalone.
 - **Feedback:** `/xgt bug` creates a prefilled GitHub link. Copy it with Ctrl+C and open it in your browser. Check your text for private information before submitting the public issue; bug reports include addon and client versions even when diagnostics are disabled.
 
 ## Project structure

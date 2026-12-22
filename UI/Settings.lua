@@ -2,6 +2,18 @@ local addonName, ns = ...
 local UI = ns.UI
 local category, pending = nil, false
 local pages = {}
+if type(StaticPopupDialogs) == "table" then
+    StaticPopupDialogs.XPGOLDTRACKER_RESET_CONNECTION = {
+        text = ns.L.RESET_CONNECTION_CONFIRM,
+        button1 = ns.L.RESET_CONNECTION_CONFIRM_ACCEPT,
+        button2 = ns.L.CANCEL,
+        OnAccept = function() ns.Sync.Reset() end,
+        timeout = 0,
+        whileDead = true,
+        hideOnEscape = true,
+        preferredIndex = 3,
+    }
+end
 local moduleCheckboxes = {
     { "enableXPTracking", "TRACK_XP" }, { "enableGoldTracking", "TRACK_GOLD" },
 }
@@ -229,6 +241,52 @@ local function buildPage(page)
         page.controls[#page.controls + 1] = page.clickThroughDropdown
         page.controls[#page.controls + 1] = page.modifierDropdown
         page.controls[#page.controls + 1] = page.interactionHint
+    elseif page.kind == "sync" then
+        local heading = UI.Label(page, ns.L.WEB_SYNC_HEADER)
+        heading:SetPoint("TOPLEFT", 24, -55)
+        heading:SetTextColor(1, 0.82, 0.35)
+        local statusLabel = UI.Label(page, ns.L.CONNECTION_STATUS)
+        statusLabel:SetPoint("TOPLEFT", 24, -95)
+        page.syncStatus = UI.Label(page, "")
+        page.syncStatus:SetPoint("TOPLEFT", 24, -118)
+        local idLabel = UI.Label(page, ns.L.CONNECTION_ID)
+        idLabel:SetPoint("TOPLEFT", 24, -160)
+        page.connectionId = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
+        page.connectionId:SetSize(420, 22)
+        page.connectionId:SetPoint("TOPLEFT", 24, -182)
+        page.connectionId:SetAutoFocus(false)
+        page.connectionId:SetMaxLetters(36)
+        page.connectionId:SetScript("OnEscapePressed", page.connectionId.ClearFocus)
+        page.connectionId:SetScript("OnEnterPressed", function(self)
+            ns.Sync.Connect(self:GetText())
+            self:ClearFocus()
+        end)
+        page.connectButton = UI.Button(page, ns.L.CONNECT, 120, function()
+            ns.Sync.Connect(page.connectionId:GetText())
+            page.connectionId:ClearFocus()
+        end)
+        page.connectButton:SetPoint("TOPLEFT", 24, -220)
+        page.disconnectButton = UI.Button(page, ns.L.DISCONNECT, 120, function()
+            ns.Sync.Disconnect()
+        end)
+        page.disconnectButton:SetPoint("TOPLEFT", 154, -220)
+        page.resetButton = UI.Button(page, ns.L.RESET_CONNECTION, 180, function()
+            if StaticPopup_Show then
+                StaticPopup_Show("XPGOLDTRACKER_RESET_CONNECTION")
+            else
+                ns.Sync.Reset()
+            end
+        end)
+        page.resetButton:SetPoint("TOPLEFT", 284, -220)
+        page.syncStatus.sync = function()
+            local value = ns.Sync.GetConnectionId()
+            page.syncStatus:SetText(value and ns.L.CONNECTION_STATUS_CONNECTED or ns.L.CONNECTION_STATUS_DISCONNECTED)
+            if value and page.connectionId:GetText() == "" then page.connectionId:SetText(value) end
+            page.resetButton:Enable()
+            if not value then page.disconnectButton:Disable()
+            else page.disconnectButton:Enable() end
+        end
+        page.controls[#page.controls + 1] = page.syncStatus
     else
         local enabledKey = page.kind == "xp" and "enableXPTracking" or "enableGoldTracking"
         local showKey = page.kind == "xp" and "showXPFrame" or "showGoldFrame"
@@ -283,6 +341,7 @@ local function register()
         category = Settings.RegisterCanvasLayoutCategory(general, ns.L.TITLE)
         Settings.RegisterCanvasLayoutSubcategory(category, makePage("xp", "XP_FRAME"), ns.L.XP_FRAME)
         Settings.RegisterCanvasLayoutSubcategory(category, makePage("gold", "GOLD_FRAME"), ns.L.GOLD_FRAME)
+        Settings.RegisterCanvasLayoutSubcategory(category, makePage("sync", "WEB_SYNC_HEADER"), ns.L.WEB_SYNC_HEADER)
         Settings.RegisterAddOnCategory(category)
     end)
     if not ok then
@@ -336,6 +395,7 @@ local function createOptionsWindow()
     frame.pages, frame.tabs = {}, {}
     local pageTypes = {
         { "general", "GENERAL" }, { "xp", "XP_FRAME" }, { "gold", "GOLD_FRAME" },
+        { "sync", "WEB_SYNC_HEADER" },
     }
     for index, entry in ipairs(pageTypes) do
         local pageIndex = index
@@ -382,5 +442,8 @@ ns:RegisterCallback("SAFE_UI_READY", function() if pending then register() end e
 ns:RegisterCallback("OPEN_OPTIONS", function() UI:OpenAddonOptions() end)
 ns:RegisterCallback("TOGGLE_OPTIONS", function() UI:ToggleOptions() end)
 ns:RegisterCallback("SETTINGS_CHANGED", function()
+    for _, page in ipairs(pages) do if page:IsVisible() then syncPage(page) end end
+end)
+ns:RegisterCallback("SYNC_CHANGED", function()
     for _, page in ipairs(pages) do if page:IsVisible() then syncPage(page) end end
 end)

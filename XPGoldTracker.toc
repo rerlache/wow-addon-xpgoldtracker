@@ -20,6 +20,7 @@ Core\Utils.lua
 Core\Init.lua
 Core\Compatibility.lua
 Core\Database.lua
+Core\Sync.lua
 Modules\Zones\ZoneTracking.lua
 Modules\XP\XPTracking.lua
 Modules\Gold\GoldTracking.lua

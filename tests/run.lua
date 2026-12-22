@@ -1433,12 +1433,21 @@ end)
 test("sync commands show localized messages instead of missing keys", function()
     for _, locale in ipairs({ "enUS", "deDE" }) do
         local w = Mock.New(nil, { locale = locale }):Load():Start()
-        w.ns.Commands.Sync("connection")
-        equal(w.env.XPGoldTrackerDB.syncConnectionId, "connection")
+        w.ns.Commands.Sync("123e4567-e89b-12d3-a456-426614174000")
+        equal(w.env.XPGoldTrackerDB.syncConnectionId, "123e4567-e89b-12d3-a456-426614174000")
         assert(w.messages[#w.messages]:find(w.ns.L.SYNC_ENABLED, 1, true))
         w.ns.Commands.Sync("off")
         equal(w.env.XPGoldTrackerDB.syncConnectionId, nil)
         assert(w.messages[#w.messages]:find(w.ns.L.SYNC_DISABLED, 1, true))
+        w.ns.Commands.Sync("123e4567-e89b-12d3-a456-426614174000")
+        w.ns.Commands.Sync("status")
+        assert(w.messages[#w.messages]:find(w.ns.L.SYNC_STATUS_CONNECTED:format("123e4567-e89b-12d3-a456-426614174000"), 1, true))
+        w.ns.Commands.Sync("reset")
+        equal(w.env.XPGoldTrackerDB.syncConnectionId, nil)
+        w.ns.Commands.Sync("not-a-uuid")
+        equal(w.env.XPGoldTrackerDB.syncConnectionId, nil)
+        assert(w.messages[#w.messages]:find(w.ns.L.SYNC_INVALID_UUID, 1, true))
+        equal(w.env.SlashCmdList.XPGOLDSYNC ~= nil, true)
     end
 end)
 
@@ -1567,17 +1576,17 @@ test("clock tick updates durations without rerendering static gold fields", func
     equal(count, 0)
 end)
 
-test("settings register three pages with controls built only on show", function()
+test("settings register four pages with controls built only on show", function()
     local w = Mock.New():Load():Start()
-    equal(#w.categories, 3)
+    equal(#w.categories, 4)
     for _, category in ipairs(w.categories) do equal(category.panel.controls, nil) end
     w.ns.UI:OpenOptions()
     equal(w.openedCategory, 1)
     equal(#w.categories[1].panel.controls, 7)
-    for index = 2, 3 do
+    for index = 2, 4 do
         local page = w.categories[index].panel
         page:Show()
-        equal(#page.controls, index == 2 and 8 or 10)
+        equal(#page.controls, index == 2 and 8 or (index == 3 and 10 or 1))
     end
 end)
 
@@ -1590,7 +1599,7 @@ test("combat blocks opening options and defers registration", function()
     w.ns.Commands.Route("config")
     equal(w.ns.UI.optionsWindow, nil)
     w.combat = false; w:Fire("PLAYER_REGEN_ENABLED")
-    equal(#w.categories, 3)
+    equal(#w.categories, 4)
     equal(w.openedCategory, nil) -- never unexpectedly open the UI when combat ends
     w.ns.UI:OpenOptions(); equal(w.openedCategory, 1)
 end)

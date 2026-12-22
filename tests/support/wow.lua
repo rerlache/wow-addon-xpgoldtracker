@@ -2,6 +2,17 @@
 -- Standalone Lua provides these; WoW's editor annotations intentionally omit them.
 ---@diagnostic disable-next-line: undefined-global
 local io, loadfile = io, loadfile
+unpack = unpack or table.unpack
+if not math.atan2 then
+    math.atan2 = function(y, x)
+        if x > 0 then return math.atan(y / x) end
+        if x < 0 and y >= 0 then return math.atan(y / x) + math.pi end
+        if x < 0 and y < 0 then return math.atan(y / x) - math.pi end
+        if x == 0 and y > 0 then return math.pi / 2 end
+        if x == 0 and y < 0 then return -math.pi / 2 end
+        return 0
+    end
+end
 local Mock = {}
 Mock.Worlds = {}
 
@@ -36,6 +47,7 @@ function Mock.New(saved, options)
     ---@type any
     local env = setmetatable({}, { __index = _G })
     env._G = env
+    if table.unpack then env.unpack = table.unpack end
     env.XPGoldTracker = nil
     env.XPGoldDB = options.legacy
     env.XPGoldTrackerDB = options.account or (saved and {
@@ -365,7 +377,12 @@ function Mock.New(saved, options)
             if path then
                 path = path:gsub("\\", "/")
                 local chunk = assert(loadfile(path))
-                setfenv(chunk, env)("XPGoldTracker", self.ns)
+                if type(setfenv) == "function" then
+                    setfenv(chunk, env)("XPGoldTracker", self.ns)
+                else
+                    local compatible = assert(loadfile(path, "t", env))
+                    compatible("XPGoldTracker", self.ns)
+                end
             end
         end
         return self
