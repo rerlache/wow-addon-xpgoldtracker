@@ -92,11 +92,11 @@ The workflow first reserves a new GitHub draft, uploads stable builds to CurseFo
 
 ### Pre-releases
 
-Annotated `vMAJOR.MINOR.PATCH-alpha.N`, `-beta.N`, and `-rc.N` tags create GitHub pre-releases only. Their base version must match the source TOC, and their full version must have its own changelog section. Only the packaged TOC contains the full pre-release version. To build locally without creating a tag, use `pwsh -File scripts/Package.ps1 -PrereleaseTag v2.0.0-alpha.1`, replacing the base version with the source TOC version.
+Annotated `vMAJOR.MINOR.PATCH-alpha.N`, `-beta.N`, and `-rc.N` tags create GitHub pre-releases only. Their base version must match the source TOC, and their full version must have its own changelog section. Only the packaged TOC contains the full pre-release version. To build locally without creating a tag, use `pwsh -File scripts/Package.ps1 -PrereleaseTag v2.1.0-alpha.1`, replacing the base version with the source TOC version.
 
 ```powershell
-git tag -a v2.0.0-alpha.1 -m "2.0.0 alpha 1"
-git push origin v2.0.0-alpha.1
+git tag -a v2.1.0-alpha.1 -m "2.1.0 alpha 1"
+git push origin v2.1.0-alpha.1
 ```
 
 ### Required Forever smoke test before release

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 2.1.0
+
 - Remove the discontinued RHToolsCore adapter; existing SavedVariables and external readers remain supported.
 - Organize tracking and commands under `Modules/` and move regression tests to `tests/`, preserving runtime load order and saved data.
 - Fix missing sync command messages and prevent recursion when a translation is missing.
