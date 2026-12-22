@@ -2,6 +2,7 @@ local addonName, ns = ...
 ns.Locales = ns.Locales or {}
 ns.Locales.enUS = {
     TITLE = "XPGoldTracker",
+    RHTOOLS_REGISTRATION_ERROR = "RHToolsCore adapter registration failed: %s",
     GENERAL = "General",
     XP_FRAME = "XP frame",
     GOLD_FRAME = "Gold frame",

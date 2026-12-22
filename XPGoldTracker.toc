@@ -15,11 +15,11 @@
 ## Category-zhCN: 用户界面
 ## Category-zhTW: 使用者介面
 ## IconTexture: Interface\AddOns\XPGoldTracker\Media\XPGoldTracker
-## Author: rerlache
+## Author: RHWoWTools
 ## Version: 2.0.0
 ## X-Curse-Project-ID: 1877072
 ## SavedVariablesPerCharacter: XPGoldDB
-## OptionalDeps: Auctionator, TradeSkillMaster
+## OptionalDeps: Auctionator, TradeSkillMaster, RHToolsCore
 ## X-Forever-Core: v1.18.4
 
 Locales\enUS.lua
@@ -33,6 +33,7 @@ Core\ZoneTracking.lua
 Core\XPTracking.lua
 Core\GoldTracking.lua
 Core\PlayedTime.lua
+Core\RHToolsIntegration.lua
 Core\Events.lua
 Core\Feedback.lua
 Core\SlashCommands.lua

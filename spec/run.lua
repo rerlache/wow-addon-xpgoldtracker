@@ -29,6 +29,200 @@ test("TOC cold load has no Lua errors", function()
     Mock.New():Load()
 end)
 
+local function installCore(world)
+    local core = { adapters = {} }
+    function core:IsInitialized() return true end
+    function core:RegisterAddon(name, adapter)
+        self.adapters[name] = adapter
+        return true, "registered"
+    end
+    world.env.RHToolsCore = core
+    return core
+end
+
+test("standalone tracking does not create export metadata", function()
+    local w = Mock.New():Load():Start()
+    w.money = 1200; w:Fire("PLAYER_MONEY")
+    w.xp = 950; w:Fire("PLAYER_XP_UPDATE", "player")
+    equal(w.env.XPGoldDB.totals.moneyCopper, 200)
+    equal(w.env.XPGoldDB.totals.xp, 50)
+    equal(w.env.XPGoldDB.exportIdentity, nil)
+end)
+
+test("RHTools adapter exports isolated session and lifetime snapshots", function()
+    local w = Mock.New()
+    local core = installCore(w)
+    w:Load():Start()
+    w.money = 1250; w:Fire("PLAYER_MONEY")
+    w.xp = 950; w:Fire("PLAYER_XP_UPDATE", "player")
+    w:Fire("TIME_PLAYED_MSG", 500, 60)
+    w:Tick(5)
+    local adapter = core.adapters.XPGoldTracker
+    assert(adapter)
+    equal(adapter:GetSchemaVersion(), 1)
+    local data = assert(adapter:ExportData())
+    equal(data.character.guid, w.guid)
+    equal(data.character.name, "Tester")
+    equal(data.currentXP.value, 950)
+    equal(data.currentXP.maximum, 1000)
+    equal(data.session.xp.gained, 50)
+    equal(data.session.gold.moneyCopper, 250)
+    equal(data.session.xp.elapsedSeconds, 5)
+    equal(data.session.gold.elapsedSeconds, 5)
+    equal(data.lifetime.xp, 50)
+    equal(data.lifetime.moneyCopper, 250)
+    equal(data.played.totalSeconds, 500)
+    data.character.name = "changed"
+    data.lifetime.xp = 999
+    equal(w.env.XPGoldDB.character.name, "Tester")
+    equal(w.env.XPGoldDB.totals.xp, 50)
+    local again = assert(adapter:ExportData())
+    equal(again.session.xp.id, data.session.xp.id)
+    equal(again.session.gold.id, data.session.gold.id)
+end)
+
+test("export IDs survive reload and distinguish resets in the same second", function()
+    local w = Mock.New()
+    local core = installCore(w)
+    w:Load():Start()
+    local before = assert(core.adapters.XPGoldTracker:ExportData())
+    w.ns:ResetGoldSession()
+    local reset = assert(core.adapters.XPGoldTracker:ExportData())
+    equal(reset.session.xp.id, before.session.xp.id)
+    assert(reset.session.gold.id ~= before.session.gold.id)
+    equal(reset.session.gold.startedAt, before.session.gold.startedAt)
+    local reload = Mock.New(w.env.XPGoldDB)
+    local reloadCore = installCore(reload)
+    reload:Load():Start(true)
+    local restored = assert(reloadCore.adapters.XPGoldTracker:ExportData())
+    equal(restored.session.xp.id, reset.session.xp.id)
+    equal(restored.session.gold.id, reset.session.gold.id)
+    reload.ns.Database.ResetSession()
+    local nextSession = assert(reloadCore.adapters.XPGoldTracker:ExportData())
+    assert(nextSession.session.xp.id ~= restored.session.xp.id)
+    assert(nextSession.session.gold.id ~= restored.session.gold.id)
+end)
+
+test("export IDs remain distinct at large sequence values and fail closed at exhaustion", function()
+    local w = Mock.New()
+    local core = installCore(w)
+    w:Load():Start()
+    local adapter = core.adapters.XPGoldTracker
+    assert(adapter:ExportData())
+    local identity = w.env.XPGoldDB.exportIdentity
+    identity.sequence, identity.xp, identity.gold = 100000000000001, 100000000000000, 100000000000001
+    local before = assert(adapter:ExportData())
+    w.ns:ResetGoldSession()
+    local after = assert(adapter:ExportData())
+    assert(after.session.gold.id ~= before.session.gold.id)
+    identity.sequence = 9007199254740991
+    w.ns:ResetGoldSession()
+    local result, reason = adapter:ExportData()
+    equal(result, nil); equal(reason, "Invalid export identity")
+end)
+
+test("export recognizes sessions reset by an older addon version", function()
+    local w = Mock.New()
+    local core = installCore(w)
+    w:Load():Start()
+    local adapter = core.adapters.XPGoldTracker
+    local before = assert(adapter:ExportData())
+    w.env.XPGoldDB.session.startedAt = w.now + 1
+    w.env.XPGoldDB.session.goldStartedAt = w.now + 1
+    local after = assert(adapter:ExportData())
+    assert(after.session.xp.id ~= before.session.xp.id)
+    assert(after.session.gold.id ~= before.session.gold.id)
+    local again = assert(adapter:ExportData())
+    equal(again.session.xp.id, after.session.xp.id)
+    equal(again.session.gold.id, after.session.gold.id)
+end)
+
+test("optional export preserves existing SavedVariables and rejects future schemas", function()
+    local saved = {
+        schemaVersion = 9, character = { guid = "Player-1-00000001" },
+        totals = { xp = 500, moneyCopper = 600 }, session = { xp = 100, moneyCopper = 200 },
+        settings = { showXPFrame = false },
+    }
+    local w = Mock.New(saved)
+    local core = installCore(w)
+    w:Load():Start(true)
+    local data = assert(core.adapters.XPGoldTracker:ExportData())
+    equal(w.env.XPGoldDB, saved)
+    equal(saved.schemaVersion, 10)
+    equal(saved.settings.showXPFrame, false)
+    equal(data.lifetime.xp, 500); equal(data.lifetime.moneyCopper, 600)
+    equal(data.session.xp.gained, 100); equal(data.session.gold.moneyCopper, 200)
+    local future = { schemaVersion = 99, totals = { xp = 1000 } }
+    local newer = Mock.New(future)
+    local newerCore = installCore(newer)
+    newer:Load():Start(true)
+    equal(newerCore.adapters.XPGoldTracker, nil)
+    equal(future.schemaVersion, 99); equal(future.totals.xp, 1000)
+    equal(future.exportIdentity, nil)
+end)
+
+test("all imports are rejected without changing existing data", function()
+    local w = Mock.New()
+    local core = installCore(w)
+    w:Load():Start()
+    w.money = 1300; w:Fire("PLAYER_MONEY")
+    w.xp = 950; w:Fire("PLAYER_XP_UPDATE", "player")
+    local adapter = core.adapters.XPGoldTracker
+    local data = assert(adapter:ExportData())
+    for _ = 1, 2 do
+        local valid, reason = adapter:ValidateImport(data)
+        equal(valid, false); equal(reason, "XPGoldTracker is export-only")
+        equal(adapter:ImportData(data), false)
+    end
+    local valid, reason = adapter:ValidateImport("invalid")
+    equal(valid, false); equal(reason, "Invalid import data")
+    valid, reason = adapter:ValidateImport({ schemaVersion = 2 })
+    equal(valid, false); equal(reason, "Unsupported export schema version")
+    equal(adapter:ImportData({ schemaVersion = 2 }), false)
+    equal(w.env.XPGoldDB.totals.moneyCopper, 300)
+    equal(w.env.XPGoldDB.totals.xp, 50)
+    equal(w.env.XPGoldDB.session.moneyCopper, 300)
+    equal(w.env.XPGoldDB.session.xp, 50)
+end)
+
+test("late RHTools registration and invalid core are handled explicitly", function()
+    local w = Mock.New():Load():Start()
+    local core = installCore(w)
+    w:Fire("ADDON_LOADED", "RHToolsCore")
+    w:Tick(0)
+    assert(core.adapters.XPGoldTracker)
+    local broken = Mock.New()
+    broken.env.RHToolsCore = { IsInitialized = function() end, RegisterAddon = function() end }
+    broken:Load():Start()
+    local found = false
+    for _, message in ipairs(broken.messages) do
+        if message:find("RHToolsCore adapter registration failed", 1, true) then found = true end
+    end
+    equal(found, true)
+    equal(broken.ns.Database.IsReady(), true)
+end)
+
+test("export refuses missing or conflicting character identity and invalid metadata", function()
+    local w = Mock.New()
+    local core = installCore(w)
+    w.guid = nil
+    w:Load():Start()
+    local adapter = core.adapters.XPGoldTracker
+    local data, reason = adapter:ExportData()
+    equal(data, nil); equal(reason, "Character identity unavailable")
+    equal(w.env.XPGoldDB.exportIdentity, nil)
+    w.guid = "Player-1-00000001"
+    w:Fire("ZONE_CHANGED_NEW_AREA")
+    w:Tick(5)
+    assert(adapter:ExportData())
+    w.env.XPGoldDB.character.identityConflict = true
+    equal(adapter:ExportData(), nil)
+    w.env.XPGoldDB.character.identityConflict = nil
+    w.env.XPGoldDB.exportIdentity.sequence = 0
+    data, reason = adapter:ExportData()
+    equal(data, nil); equal(reason, "Invalid export identity")
+end)
+
 test("compatibility wrappers belong to API table", function()
     local w = Mock.New():Load()
     local ns = w.ns

@@ -55,7 +55,9 @@ The local source is `WTF/Account/<account>/<realm>/<character>/SavedVariables/XP
 - Counts, durations, copper amounts, and timestamps are nonnegative integers bounded by `2^53 - 1`; monetary values use copper. Timestamps are Unix seconds from the client clock, not a guaranteed server clock. Localized zone names are display data, not keys. The reader must convert mixed numeric/string Lua keys to JSON object keys explicitly.
 - Synchronize only character identity and statistics. `settings`, `framePositions`, and local tracking internals are not part of the upload contract. Rates are derived externally; existing quality and item-value totals are maintained by the addon.
 
-The planned server-side snapshot history begins with uploads; neither earlier sessions nor zone transitions can be reconstructed from a single SavedVariables file. Zone wall time and the gold-only active clock intentionally do not provide separate active XP time.
+The optional export-only RHToolsCore adapter produces a separate versioned snapshot format documented in the [full guide](.github/README.md#optional-rhtoolscore-export). On first export it adds `exportIdentity` to `XPGoldDB` to persist a source identifier and separate XP/gold session sequence numbers. No migration to `RHToolsDB` occurs, and imports are always rejected. A compatible RHToolsCore registration API is required; the shipped 1.0.0 `API.lua` stubs currently overwrite its implementation.
+
+Server-side snapshot history begins with uploads; neither earlier sessions nor zone transitions can be reconstructed from a single SavedVariables file. Zone wall time and the gold-only active clock intentionally do not provide separate active XP time.
 
 ## Before opening a pull request
 

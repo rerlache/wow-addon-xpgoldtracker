@@ -11,7 +11,7 @@ globals = {
 }
 read_globals = {
     "CreateFrame", "UIParent", "Minimap", "GameTooltip", "DEFAULT_CHAT_FRAME",
-    "C_Timer", "C_Item", "C_AddOns", "C_Container", "C_Map", "ItemLocation", "NUM_BAG_SLOTS", "Auctionator", "TSM_API",
+    "C_Timer", "C_Item", "C_AddOns", "C_Container", "C_Map", "ItemLocation", "NUM_BAG_SLOTS", "Auctionator", "TSM_API", "RHToolsCore",
     "Settings", "MenuUtil", "RegisterGameMenuEscHandler", "GameMenuEscPriority",
     "GetLocale", "GetMoney", "GetXPExhaustion", "UnitXP", "UnitXPMax", "UnitLevel",
     "UnitName", "UnitFullName", "UnitGUID", "UnitFactionGroup", "UnitRace", "GetRealmName", "GetRealZoneText",

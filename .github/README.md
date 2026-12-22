@@ -29,13 +29,45 @@ Forever uses a modern Retail/Midnight-based engine, not Classic Era. This addon 
 - A separate settings window opened from the minimap, GoldFrame, or slash commands without opening the game menu when closed.
 - Draggable minimap button outside the rim: left-click toggles both windows; right-click toggles settings.
 - Per-character settings, counters, positions, and English/German localization.
-- Per-character identity, zone statistics, and the latest played-time response saved locally for a future sync integration; no data is uploaded by this addon.
+- Per-character identity, zone statistics, and the latest played-time response saved locally.
+- Optional export-only RHToolsCore adapter for character, session, and lifetime snapshots; no network upload or import is implemented.
 
 Lifetime XP is retained in saved data. Historical session logs and additional lifetime XP views are not implemented. Kill counters include only recognized XP-awarding mob messages while XP tracking is enabled; they are not used in the mob estimate.
 
 Zone statistics start when this version is installed. Older counters and remaining item values are attributed to an unknown zone, not reconstructed. Zone time is online wall time, including time while tracking is paused; the separate farm-session zone clock excludes stopped or disabled gold tracking. Item values follow the zone where the remaining items were looted, including later revaluations and merchant sales. Missing zone IDs and entries over the tracking limits are recorded under unknown.
 
 WoW writes character SavedVariables on logout, `/reload`, or exit, so an external reader cannot see live in-memory changes. The saved played-time sample is not advanced after its server response. If the character GUID is temporarily unavailable, it is retried; a mismatch with an existing saved GUID blocks identification until the data is reviewed. Back up the character's SavedVariables before resolving a mismatch. The data format and limitations are documented in the [contributing guide](../CONTRIBUTING.md#savedvariables-data-contract).
+
+## Optional RHToolsCore export
+
+The adapter registers when a compatible RHToolsCore is available; XPGoldTracker also works without it. It exposes snapshots only: both import methods reject data, and neither addon nor adapter uploads anything. A separate sync client/server must transport and store the data. RHToolsCore 1.0.0's shipped `API.lua` overwrites its implemented API with empty stubs; its maintainer must fix that release before registration works.
+
+Adapter schema version `1` is independent of SavedVariables schema version `10`. The following illustrates the Lua table returned by `ExportData()` (optional fields may be absent):
+
+```lua
+{
+  schemaVersion = 1, databaseSchemaVersion = 10, exportedAt = 10005,
+  source = "10000-123456789-234567890-345678901",
+  character = { guid = "Player-1-00000001", name = "Example", realm = "Forever", level = 10 },
+  currentXP = { value = 950, maximum = 1000 },
+  played = { totalSeconds = 500, levelSeconds = 60, level = 10, receivedAt = 10000 },
+  lifetime = { xp = 50, kills = 0, moneyCopper = 250, moneySpentCopper = 0,
+    itemLootCount = 0, itemValueCopper = 0 },
+  session = {
+    xp = { id = "<source>:1", startedAt = 10000, elapsedSeconds = 5, gained = 50,
+      thisLevel = 50, startingLevel = 10, kills = 0, incomplete = false },
+    gold = { id = "<source>:2", startedAt = 10000, elapsedSeconds = 5,
+      moneyCopper = 250, moneySpentCopper = 0, itemLootCount = 0, itemValueCopper = 0, stopped = false },
+    -- endedAt is present only at a save boundary.
+  },
+}
+```
+
+Amounts are nonnegative integers; money is in copper, timestamps are client-clock Unix seconds, and elapsed times exclude disabled/paused tracking. `itemValueCopper` is the current estimated value of remaining holdings, not cash income, and can decrease. `currentXP` and `played` are samples, not accumulated gains. Optional character fields are `firstName`, `lastName`, `class`, `faction`, and `race`; unavailable values are omitted. An unavailable or conflicting character GUID blocks export.
+
+Lifetime and session values are **cumulative snapshots, not deltas**; never add successive snapshots or session totals to lifetime totals. The saved per-character `exportIdentity` gives XP and gold sessions separate stable IDs across reloads; a login changes both, while a farm reset changes only the gold ID, even within the same second. IDs are initialized on first export; historical sessions are not reconstructed. Resets by older addon versions are detected from their start times, except when those collide within the same second. `source` is a randomly generated local identifier, not a security credential or guaranteed globally unique ID.
+
+Server conflict policy: scope records by character GUID, source, and session ID; treat exact repeats as no-ops, and store different snapshots as separate observations rather than summing them. Do not silently overwrite same-timestamp differences or assume client timestamps order snapshots: clocks and copied SavedVariables can produce conflicts, including divergent snapshots with the same IDs. Flag such conflicts for review. Keep lifetime observations per source rather than adding or automatically merging overlapping histories. The local `XPGoldDB`, active session, settings, and lifetime totals are never replaced by the adapter.
 
 ## Screenshots
 

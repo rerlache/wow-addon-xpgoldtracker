@@ -1,6 +1,7 @@
 local addonName, ns = ...
 ns.Locales.deDE = {
     TITLE = "XPGoldTracker",
+    RHTOOLS_REGISTRATION_ERROR = "RHToolsCore-Adapter konnte nicht registriert werden: %s",
     GENERAL = "Allgemein",
     XP_FRAME = "EP-Fenster",
     GOLD_FRAME = "Gold-Fenster",

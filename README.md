@@ -9,7 +9,8 @@ Full guide with screenshots: https://github.com/rerlache/wow-addon-xpgoldtracker
 - XP window: progress, XP per hour, rested bonus, time to level, and approximate mob kills to level.
 - Gold window: cash income, expenses, gold per hour, and estimated value of looted items (vendor price or optional Auctionator/TradeSkillMaster prices), for the farm session and lifetime.
 - Played time in total and at the current level.
-- Locally saved per-character identity, zone statistics, and the last played-time response, prepared for a future sync tool. No upload is included.
+- Locally saved per-character identity, zone statistics, and the last played-time response.
+- Optional, export-only RHToolsCore adapter for session and lifetime snapshots. The addon does not upload data or import server data.
 - Settings under **Esc → Options → AddOns → XPGoldTracker**, via the minimap button, or with `/xgt`.
 - Frames can let mouse clicks pass through to the game world, so you can click NPCs behind them.
 - English and German.
@@ -17,6 +18,8 @@ Full guide with screenshots: https://github.com/rerlache/wow-addon-xpgoldtracker
 ## Installation
 
 Extract the archive into `Interface/AddOns` of your Forever client. The folder must be named `XPGoldTracker` and contain `XPGoldTracker.toc` directly.
+
+RHToolsCore is optional; XPGoldTracker works independently. Its adapter requires a working RHToolsCore registration API. RHToolsCore 1.0.0's shipped `API.lua` replaces that API with empty stubs, so its maintainer must fix that release before integration can work.
 
 Upgrading from **XPGoldGained**? Your saved data is not transferred automatically. See "Upgrading from XPGoldGained" in the full guide before you start the game.
 
@@ -36,6 +39,7 @@ Upgrading from **XPGoldGained**? Your saved data is not transferred automaticall
 - **Click through frames:** lock a frame in its settings or right-click menu. Locked frames let clicks pass through; hold Alt (configurable under General settings) to move them or open their menu.
 - **Session:** `/reload` keeps your session; logging in again starts a new one.
 - **Saved data:** WoW writes the character's data to disk on logout, reload, or exit. Zone durations are wall time; the separate farm clock excludes stopped or disabled gold tracking.
+- **Sync:** snapshots are cumulative, not deltas. Repeated exports must never be added together. The export format and conflict rules are in the full guide.
 - **Feedback:** `/xgt bug` creates a prefilled GitHub link. Copy it with Ctrl+C and open it in your browser. Check your text for private information before submitting the public issue; bug reports include addon and client versions even when diagnostics are disabled.
 
 ## Links

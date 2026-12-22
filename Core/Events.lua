@@ -148,8 +148,11 @@ local function configureInteractionEvents()
 end
 
 local function addonLoaded(loadedName)
+    if loadedName == "RHToolsCore" then
+        C_Timer.After(0, ns.RHToolsIntegration.TryRegister)
+        return
+    end
     if loadedName ~= addonName then return end
-    Events.Unregister("ADDON_LOADED")
     if not ns.Database.Initialize() then return end
     Events.Register("PLAYER_ENTERING_WORLD", enterWorld)
     Events.Register("PLAYER_REGEN_ENABLED", safeUI)

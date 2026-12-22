@@ -2,6 +2,7 @@
 
 ## 2.0.0
 
+- Add an optional export-only RHToolsCore adapter with stable XP/gold session IDs and cumulative snapshots; imports are rejected and no upload is performed. A fix to RHToolsCore 1.0.0's overwritten API is required.
 - Prepare local per-character data for a future read-only sync integration; no data is uploaded.
 - Save character GUID and metadata, retry missing GUIDs, and flag conflicting identities.
 - Track XP, gold, recognized kills, loot, and time by zone, with bounded storage and unknown-zone fallback.
