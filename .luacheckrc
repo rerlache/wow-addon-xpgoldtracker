@@ -8,7 +8,8 @@ globals = {
     "SLASH_XPGOLDTRACKEROPTIONS1", "SLASH_XPGOLDTRACKEROPTIONS2",
     "SLASH_XPGOLDTRACKERXP1", "SLASH_XPGOLDTRACKERXP2",
     "SLASH_XPGOLDTRACKERGOLD1", "SLASH_XPGOLDTRACKERGOLD2",
-    "SLASH_RHADDONADDON1",
+    "SLASH_XPGOLDSYNC1",
+    "StaticPopupDialogs",
 }
 read_globals = {
     "CreateFrame", "UIParent", "Minimap", "GameTooltip", "DEFAULT_CHAT_FRAME",
@@ -26,6 +27,7 @@ read_globals = {
     "LOOT_ITEM_SELF_MULTIPLE", "LOOT_ITEM_PUSHED_SELF_MULTIPLE", "LOOT_ITEM_SELF", "LOOT_ITEM_PUSHED_SELF",
     "LOOT_ITEM_CREATED_SELF", "GetBuildInfo", "UnitClass", "ChatFontNormal", "IsControlKeyDown", "IsMetaKeyDown", "IsAltKeyDown", "IsShiftKeyDown",
     "ScrollingEdit_OnTextChanged", "ScrollingEdit_OnCursorChanged", "ScrollingEdit_OnUpdate",
+    "StaticPopup_Show",
 }
 
 -- Standalone tests may use file APIs; addon runtime code must not.

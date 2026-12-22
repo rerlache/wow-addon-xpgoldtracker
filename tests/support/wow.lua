@@ -2,9 +2,12 @@
 -- Standalone Lua provides these; WoW's editor annotations intentionally omit them.
 ---@diagnostic disable-next-line: undefined-global
 local io, loadfile = io, loadfile
-unpack = unpack or table.unpack
-if not math.atan2 then
-    math.atan2 = function(y, x)
+local hostTable = rawget(_G, "table")
+local hostMath = rawget(_G, "math")
+local unpackCompat = rawget(_G, "unpack") or (hostTable and rawget(hostTable, "unpack"))
+local atan2Compat = rawget(hostMath, "atan2")
+if not atan2Compat then
+    atan2Compat = function(y, x)
         if x > 0 then return math.atan(y / x) end
         if x < 0 and y >= 0 then return math.atan(y / x) + math.pi end
         if x < 0 and y < 0 then return math.atan(y / x) - math.pi end
@@ -12,6 +15,7 @@ if not math.atan2 then
         if x == 0 and y < 0 then return -math.pi / 2 end
         return 0
     end
+    rawset(hostMath, "atan2", atan2Compat)
 end
 local Mock = {}
 Mock.Worlds = {}
@@ -47,7 +51,7 @@ function Mock.New(saved, options)
     ---@type any
     local env = setmetatable({}, { __index = _G })
     env._G = env
-    if table.unpack then env.unpack = table.unpack end
+    env.unpack = unpackCompat
     env.XPGoldTracker = nil
     env.XPGoldDB = options.legacy
     env.XPGoldTrackerDB = options.account or (saved and {
@@ -150,7 +154,7 @@ function Mock.New(saved, options)
 
     function methods:SetPoint(...) self.point = { ... } end
 
-    function methods:GetPoint() return unpack(self.point or { "CENTER", env.UIParent, "CENTER", 0, 0 }) end
+    function methods:GetPoint() return unpackCompat(self.point or { "CENTER", env.UIParent, "CENTER", 0, 0 }) end
 
     function methods:ClearAllPoints() self.point = nil end
 
@@ -220,9 +224,9 @@ function Mock.New(saved, options)
         self.font = { path, size, flags }
     end
 
-    function methods:GetFont() return unpack(self.font or { "font.ttf", 12, "" }) end
+    function methods:GetFont() return unpackCompat(self.font or { "font.ttf", 12, "" }) end
 
-    function methods:GetRegions() return unpack(self.regions) end
+    function methods:GetRegions() return unpackCompat(self.regions) end
 
     function methods:SetAlpha(alpha) self.alpha = alpha end
     function methods:Enable() self.enabled = true end
