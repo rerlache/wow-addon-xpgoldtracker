@@ -6,7 +6,7 @@
 ## Category-deDE: Benutzerinterface
 ## IconTexture: Interface\AddOns\XPGoldTracker\Media\XPGoldTracker
 ## Author: RHWoWTools
-## Version: 2.1.0
+## Version: 2.1.1
 ## X-Curse-Project-ID: 1877072
 ## SavedVariables: XPGoldTrackerDB
 ## SavedVariablesPerCharacter: XPGoldDB

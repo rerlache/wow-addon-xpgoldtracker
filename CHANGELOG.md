@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 2.1.1
+
 - Replace the conflicting `/rhaddonSync` command with `/xgtsync` and add UUID validation, status/off/reset actions, and shared sync connection management.
 - Add a Web Synchronization settings page with connection status, connect/disconnect controls, and confirmed reset.
 
