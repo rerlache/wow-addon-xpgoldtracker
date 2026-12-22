@@ -293,10 +293,31 @@ end
 
 function Database.Initialize()
     if ready then return true end
-    local data = XPGoldDB
-    if data == nil then data = {} end
+    local guid = ns.API.GetCharacter().guid
+    if not guid then return false, "waiting" end
+    local account = XPGoldTrackerDB
+    if account == nil then account = { schemaVersion = 1, chars = {} } end
+    if type(account) ~= "table" or account.schemaVersion ~= 1 or type(account.chars) ~= "table" then
+        ns:WarnOnce("DATABASE_ERROR"); return false
+    end
+    local data = account.chars[guid]
+    if data == nil then
+        if XPGoldDB ~= nil and type(XPGoldDB) ~= "table" then
+            ns:WarnOnce("DATABASE_ERROR"); return false
+        end
+        local old = XPGoldDB
+        if old and type(old.character) == "table" and
+            (old.character.identityConflict or (old.character.guid and old.character.guid ~= guid)) then
+            ns:WarnOnce("CHARACTER_IDENTITY_ERROR"); return false
+        end
+        data = old and U.Copy(old) or {}
+    end
     if type(data) ~= "table" then
         ns:WarnOnce("DATABASE_ERROR"); return false
+    end
+    if (data.guid and data.guid ~= guid) or (type(data.character) == "table" and
+        (data.character.identityConflict or (data.character.guid and data.character.guid ~= guid))) then
+        ns:WarnOnce("CHARACTER_IDENTITY_ERROR"); return false
     end
     local version = data.schemaVersion == nil and 0 or U.Number(data.schemaVersion)
     if not version or version < 0 or version % 1 ~= 0 or version > C.SchemaVersion then
@@ -330,7 +351,10 @@ function Database.Initialize()
     end
     for name, position in pairs(data.framePositions) do data.framePositions[name] = validPosition(position) end
     data.schemaVersion = C.SchemaVersion
-    db, XPGoldDB, ready = data, data, true
+    data.guid = guid
+    account.chars[guid] = data
+    XPGoldTrackerDB = account
+    db, ready = data, true
     return true
 end
 
@@ -413,12 +437,14 @@ function Database.UpdateCharacter(character)
     if not ready or type(character) ~= "table" then return end
     if type(db.character) ~= "table" then db.character = {} end
     local current = db.character
-    if character.guid and current.guid and character.guid ~= current.guid then
+    if character.guid and db.guid and character.guid ~= db.guid then
         current.guid, current.identityConflict = nil, true
+        db.guid = nil
         ns:WarnOnce("CHARACTER_IDENTITY_ERROR")
     end
     if current.identityConflict then
         ns:WarnOnce("CHARACTER_IDENTITY_ERROR")
+        return false
     else
         if character.name then
             current.name, current.firstName, current.lastName = character.name, character.firstName, character.lastName
@@ -426,7 +452,11 @@ function Database.UpdateCharacter(character)
         for _, key in ipairs({ "guid", "realm", "class", "level", "faction", "race" }) do
             if character[key] ~= nil then current[key] = character[key] end
         end
+        for _, key in ipairs({ "guid", "name", "firstName", "lastName", "realm", "class", "level", "faction", "race" }) do
+            db[key] = current[key]
+        end
     end
+    return true
 end
 
 function Database.SetPlayed(total, levelSeconds, level, receivedAt)

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Fix missing sync command messages and prevent recursion when a translation is missing.
+- Store characters together in account-wide SavedVariables, keyed by GUID; copy existing per-character data on each character's first login.
+- Pause initialization until a GUID is available and preserve conflicting or already-migrated data without merging.
+
 ## 2.0.0
 
 - Add an optional export-only RHToolsCore adapter with stable XP/gold session IDs and cumulative snapshots; imports are rejected and no upload is performed. A fix to RHToolsCore 1.0.0's overwritten API is required.

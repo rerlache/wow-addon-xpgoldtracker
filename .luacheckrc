@@ -4,7 +4,7 @@ unused_args = false
 ignore = { "211/addonName" } -- WoW passes the same named namespace pair to every file.
 
 globals = {
-    "XPGoldDB", "SlashCmdList", "SLASH_XPGOLDTRACKER1", "SLASH_XPGOLDTRACKER2",
+    "XPGoldDB", "XPGoldTrackerDB", "SlashCmdList", "SLASH_XPGOLDTRACKER1", "SLASH_XPGOLDTRACKER2",
     "SLASH_XPGOLDTRACKEROPTIONS1", "SLASH_XPGOLDTRACKEROPTIONS2",
     "SLASH_XPGOLDTRACKERXP1", "SLASH_XPGOLDTRACKERXP2",
     "SLASH_XPGOLDTRACKERGOLD1", "SLASH_XPGOLDTRACKERGOLD2",

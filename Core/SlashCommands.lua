@@ -30,7 +30,19 @@ local function route(message)
     end
 end
 
-ns.Commands = { Route = route }
+local function sync(message)
+    local command = string.lower(tostring(message or "")):match("^%s*(.-)%s*$")
+    if not XPGoldTrackerDB then XPGoldTrackerDB = {} end
+    if command == "off" then
+        XPGoldTrackerDB.syncConnectionId = nil
+        ns:Message("SYNC_DISABLED")
+    elseif command ~= "" then
+        XPGoldTrackerDB.syncConnectionId = command
+        ns:Message("SYNC_ENABLED")
+    end
+end
+
+ns.Commands = { Route = route, Sync = sync }
 SLASH_XPGOLDTRACKER1 = "/xgt"
 SLASH_XPGOLDTRACKER2 = "/xgg"
 SLASH_XPGOLDTRACKEROPTIONS1 = "/xgto"
@@ -39,6 +51,7 @@ SLASH_XPGOLDTRACKERXP1 = "/xgtxp"
 SLASH_XPGOLDTRACKERXP2 = "/xggxp"
 SLASH_XPGOLDTRACKERGOLD1 = "/xgtgold"
 SLASH_XPGOLDTRACKERGOLD2 = "/xgggold"
+SLASH_RHADDONADDON1 = "/rhaddonSync"
 SlashCmdList.XPGOLDTRACKER = route
 SlashCmdList.XPGOLDTRACKEROPTIONS = function() route("config") end
 SlashCmdList.XPGOLDTRACKERXP = function() route("xp") end
@@ -46,3 +59,4 @@ SlashCmdList.XPGOLDTRACKERGOLD = function(message)
     local command = tostring(message or ""):match("^%s*(.-)%s*$")
     route(command == "" and "gold" or ("gold " .. command))
 end
+SlashCmdList.RHADDONADDON = sync
