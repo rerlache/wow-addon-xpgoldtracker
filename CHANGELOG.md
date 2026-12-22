@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Remove the discontinued RHToolsCore adapter; existing SavedVariables and external readers remain supported.
 - Organize tracking and commands under `Modules/` and move regression tests to `tests/`, preserving runtime load order and saved data.
 - Fix missing sync command messages and prevent recursion when a translation is missing.
 - Store characters together in account-wide SavedVariables, keyed by GUID; copy existing per-character data on each character's first login.

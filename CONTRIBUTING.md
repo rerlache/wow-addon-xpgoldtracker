@@ -23,12 +23,12 @@ The tests do not replace an in-game test in Forever. If you cannot test in game,
 
 ## Project structure
 
-- `Core/`: namespace, constants, compatibility wrappers, persistence, events, feedback, and the optional RHToolsCore adapter.
+- `Core/`: namespace, constants, compatibility wrappers, persistence, events, and feedback.
 - `Modules/XP/`, `Modules/Gold/`, `Modules/Sessions/`, `Modules/Zones/`, and `Modules/Commands/`: tracking, played-time clocks, zones, and slash commands.
 - `UI/` and `Locales/`: presentation and translations. `Media/` contains runtime artwork; `Assets/` contains documentation screenshots.
 - `tests/`: simulated WoW regression tests and packaging checks. `scripts/`: release preparation and packaging. `.github/`: workflows and the full guide.
 
-Runtime load order is defined by [XPGoldTracker.toc](XPGoldTracker.toc), not by directory: locales and bootstrap/database load first, followed by zone, XP, gold and played-time modules, integration, events, feedback, commands, and UI. In particular, gold extends the XP-created tracking namespace, and events dispatch to the tracking and session modules. Core and modules own data and game events; UI receives callbacks and uses public Core mutators. The isolated tests exercise cold startup, migrations, API failures/secrets, event fallback, sessions, resets, level-ups, mob XP estimates, rested XP, loot-quality values, settings, minimap behavior, and lazy UI.
+Runtime load order is defined by [XPGoldTracker.toc](XPGoldTracker.toc), not by directory: locales and bootstrap/database load first, followed by zone, XP, gold and played-time modules, events, feedback, commands, and UI. In particular, gold extends the XP-created tracking namespace, and events dispatch to the tracking and session modules. Core and modules own data and game events; UI receives callbacks and uses public Core mutators. The isolated tests exercise cold startup, migrations, API failures/secrets, event fallback, sessions, resets, level-ups, mob XP estimates, rested XP, loot-quality values, settings, minimap behavior, and lazy UI.
 
 VS Code recommendations are in [.vscode/extensions.json](.vscode/extensions.json). The WoW API extension automatically resolves its installed annotation path, including version changes; do not copy another machine's extension path. Its Lua environment deliberately omits standalone file APIs; the test harness isolates those APIs explicitly. Existing personal terminal settings are not required to run tests or CI.
 
@@ -64,7 +64,7 @@ The legacy `XPGoldDB` remains declared per character solely for migration. On ea
 - Counts, durations, copper amounts, and timestamps are nonnegative integers bounded by `2^53 - 1`; monetary values use copper. Timestamps are Unix seconds from the client clock, not a guaranteed server clock. Localized zone names are display data, not keys. The reader must convert mixed numeric/string Lua keys to JSON object keys explicitly.
 - Synchronize only character identity and statistics. `settings`, `framePositions`, and local tracking internals are not part of the upload contract. Rates are derived externally; existing quality and item-value totals are maintained by the addon.
 
-The optional export-only RHToolsCore adapter produces a separate versioned snapshot format documented in the [full guide](.github/README.md#optional-rhtoolscore-export). On first export it adds `exportIdentity` to the current character's `XPGoldTrackerDB.chars[guid]` record to persist a source identifier and separate XP/gold session sequence numbers. No migration to `RHToolsDB` occurs, and imports are always rejected. The inspected RHToolsCore 1.0.0 source still has a Lua 5.1 syntax error in `Validation.lua`, and `SafeCall` drops additional adapter return values, including rejection reasons.
+Legacy `exportIdentity` metadata from the removed adapter is left untouched, but is no longer updated and must not be used to identify current sessions.
 
 Server-side snapshot history begins with uploads; neither earlier sessions nor zone transitions can be reconstructed from a single SavedVariables file. Zone wall time and the gold-only active clock intentionally do not provide separate active XP time.
 

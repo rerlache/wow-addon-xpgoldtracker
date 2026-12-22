@@ -360,79 +360,6 @@ end
 
 function Database.IsReady() return ready end
 
-local function validExportIdentity(identity)
-    if type(issecretvalue) == "function" and issecretvalue(identity) then return false end
-    if type(identity) ~= "table" then return false end
-    if type(issecretvalue) == "function" and (issecretvalue(identity.version) or issecretvalue(identity.source)
-        or issecretvalue(identity.invalid)) then return false end
-    if identity.version ~= 1 or type(identity.source) ~= "string" or #identity.source > 64
-        or not identity.source:match("^%d+%-%d+%-%d+%-%d+$") or identity.invalid then return false end
-    for _, key in ipairs({ "sequence", "xp", "gold", "xpStartedAt", "goldStartedAt" }) do
-        local value = identity[key]
-        if type(issecretvalue) == "function" and issecretvalue(value) then return false end
-        if type(value) ~= "number" or U.NonNegative(value) ~= value or value < 1 then return false end
-    end
-    return identity.xp <= identity.sequence and identity.gold <= identity.sequence and identity.xp ~= identity.gold
-end
-
-local function advanceExportIdentity(kind)
-    local identity = db.exportIdentity
-    if type(issecretvalue) == "function" and issecretvalue(identity) then return end
-    if identity == nil then return end
-    if not validExportIdentity(identity) or identity.sequence >= 9007199254740991 then
-        if type(identity) == "table" then identity.invalid = true end
-        return
-    end
-    identity.sequence = identity.sequence + 1
-    identity[kind] = identity.sequence
-    identity[kind .. "StartedAt"] = db.session[kind == "xp" and "startedAt" or "goldStartedAt"]
-end
-
-function Database.GetExportContext()
-    if not ready then return nil, "Database not ready" end
-    local character = db.character
-    if type(character) ~= "table"
-        or (type(issecretvalue) == "function" and issecretvalue(character.identityConflict))
-        or character.identityConflict then return nil, "Character identity unavailable" end
-    local guid = character.guid
-    if (type(issecretvalue) == "function" and issecretvalue(guid)) or type(guid) ~= "string"
-        or #guid == 0 or #guid > 128 or not guid:match("^[!-~]+$") then
-        return nil, "Character identity unavailable"
-    end
-    if type(issecretvalue) == "function" and issecretvalue(db.exportIdentity) then
-        return nil, "Invalid export identity"
-    end
-    if db.exportIdentity == nil then
-        db.exportIdentity = {
-            version = 1,
-            source = ("%.0f-%09d-%09d-%09d"):format(time(), math.random(0, 999999999),
-                math.random(0, 999999999), math.random(0, 999999999)),
-            sequence = 2, xp = 1, gold = 2,
-            xpStartedAt = db.session.startedAt, goldStartedAt = db.session.goldStartedAt,
-        }
-    end
-    local identity = db.exportIdentity
-    if not validExportIdentity(identity) then return nil, "Invalid export identity" end
-    if identity.xpStartedAt ~= db.session.startedAt then advanceExportIdentity("xp") end
-    if identity.goldStartedAt ~= db.session.goldStartedAt then advanceExportIdentity("gold") end
-    if not validExportIdentity(identity) then return nil, "Invalid export identity" end
-    local characterCopy, playedCopy = {}, nil
-    for _, key in ipairs({ "guid", "name", "firstName", "lastName", "realm", "class", "level", "faction", "race" }) do
-        characterCopy[key] = character[key]
-    end
-    if type(db.played) == "table" then
-        playedCopy = {}
-        for _, key in ipairs({ "totalSeconds", "levelSeconds", "level", "receivedAt" }) do
-            playedCopy[key] = db.played[key]
-        end
-    end
-    return {
-        character = characterCopy, played = playedCopy,
-        source = identity.source, xpID = identity.source .. ":" .. ("%.0f"):format(identity.xp),
-        goldID = identity.source .. ":" .. ("%.0f"):format(identity.gold),
-    }
-end
-
 function Database.UpdateCharacter(character)
     if not ready or type(character) ~= "table" then return end
     if type(db.character) ~= "table" then db.character = {} end
@@ -784,8 +711,6 @@ function Database.ResetSession()
     session.itemQualityCounts, session.itemQualityPending = {}, {}
     normalizeQualities(session)
     session.startingLevel, session.xpIncomplete = ns.API.GetUnitLevel() or 0, false
-    advanceExportIdentity("xp")
-    advanceExportIdentity("gold")
 end
 
 function Database.ResetGoldSession()
@@ -804,5 +729,4 @@ function Database.ResetGoldSession()
     setItemValue(db.session)
     db.session.itemQualityCounts, db.session.itemQualityPending = {}, {}
     normalizeQualities(db.session)
-    advanceExportIdentity("gold")
 end

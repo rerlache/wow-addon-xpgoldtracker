@@ -5,7 +5,7 @@ local expected = {
     "Locales/enUS.lua", "Locales/deDE.lua", "Core/Constants.lua", "Core/Utils.lua",
     "Core/Init.lua", "Core/Compatibility.lua", "Core/Database.lua", "Modules/Zones/ZoneTracking.lua",
     "Modules/XP/XPTracking.lua", "Modules/Gold/GoldTracking.lua",
-    "Modules/Sessions/PlayedTime.lua", "Core/RHToolsIntegration.lua", "Core/Events.lua", "Core/Feedback.lua",
+    "Modules/Sessions/PlayedTime.lua", "Core/Events.lua", "Core/Feedback.lua",
     "Modules/Commands/SlashCommands.lua",
     "UI/Widgets.lua", "UI/MinimapButton.lua", "UI/Settings.lua", "UI/GoldFrame.lua", "UI/XPFrame.lua",
     "UI/FeedbackDialog.lua",
@@ -30,7 +30,7 @@ assert(metadata.Interface == "16001", "Target must remain Forever Interface 1600
 assert(metadata.Title == "XPGoldTracker" and metadata["Title-deDE"] == "XPGoldTracker", "Incorrect addon title")
 assert(metadata.SavedVariables == "XPGoldTrackerDB", "Account data scope changed")
 assert(metadata.SavedVariablesPerCharacter == "XPGoldDB", "Character data scope changed")
-assert(metadata.OptionalDeps == "Auctionator, TradeSkillMaster, RHToolsCore", "Optional addon dependencies missing")
+assert(metadata.OptionalDeps == "Auctionator, TradeSkillMaster", "Optional addon dependencies missing")
 assert(metadata["X-Curse-Project-ID"] ~= "999999", "Remove the placeholder project ID")
 local iconPath = assert(metadata.IconTexture, "Missing IconTexture"):match("^Interface\\AddOns\\XPGoldTracker\\(.+)$")
 assert(iconPath and not iconPath:find("%."), "IconTexture must point into the addon folder without an extension")

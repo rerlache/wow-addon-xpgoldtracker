@@ -20,7 +20,7 @@
 ## X-Curse-Project-ID: 1877072
 ## SavedVariables: XPGoldTrackerDB
 ## SavedVariablesPerCharacter: XPGoldDB
-## OptionalDeps: Auctionator, TradeSkillMaster, RHToolsCore
+## OptionalDeps: Auctionator, TradeSkillMaster
 ## X-Forever-Core: v1.18.4
 
 Locales\enUS.lua
@@ -34,7 +34,6 @@ Modules\Zones\ZoneTracking.lua
 Modules\XP\XPTracking.lua
 Modules\Gold\GoldTracking.lua
 Modules\Sessions\PlayedTime.lua
-Core\RHToolsIntegration.lua
 Core\Events.lua
 Core\Feedback.lua
 Modules\Commands\SlashCommands.lua

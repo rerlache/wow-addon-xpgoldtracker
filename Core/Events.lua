@@ -197,10 +197,6 @@ initialize = function()
 end
 
 local function addonLoaded(loadedName)
-    if loadedName == "RHToolsCore" then
-        C_Timer.After(0, ns.RHToolsIntegration.TryRegister)
-        return
-    end
     if loadedName ~= addonName then return end
     Events.Register("PLAYER_ENTERING_WORLD", enterWorld)
     initialize()
