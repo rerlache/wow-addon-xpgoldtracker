@@ -42,6 +42,10 @@ Upgrading from **XPGoldGained**? Your saved data is not transferred automaticall
 - **Sync:** snapshots are cumulative, not deltas. Repeated exports must never be added together. The export format and conflict rules are in the full guide.
 - **Feedback:** `/xgt bug` creates a prefilled GitHub link. Copy it with Ctrl+C and open it in your browser. Check your text for private information before submitting the public issue; bug reports include addon and client versions even when diagnostics are disabled.
 
+## Project structure
+
+`Core/` contains infrastructure and integration; `Modules/` contains tracking and commands; `UI/` and `Locales/` contain presentation and translations. `Media/` holds runtime artwork, `Assets/` holds documentation images, `tests/` contains regression tests, and `scripts/` contains release tools. See `CONTRIBUTING.md` in the repository for development details.
+
 ## Links
 
 - Full guide: https://github.com/rerlache/wow-addon-xpgoldtracker

@@ -2,7 +2,7 @@
 ---@diagnostic disable: duplicate-set-field
 ---@diagnostic disable-next-line: undefined-global
 local io, dofile = io, dofile
-local Mock = dofile("spec/support/wow.lua")
+local Mock = dofile("tests/support/wow.lua")
 local failed, passed = 0, 0
 local function equal(actual, expected)
     assert(actual == expected, "expected " .. tostring(expected) .. ", got " .. tostring(actual))

@@ -29,5 +29,6 @@ read_globals = {
 
 -- Standalone tests may use file APIs; addon runtime code must not.
 files["Core/**/*.lua"] = { not_globals = { "io", "os", "package", "require", "loadfile", "dofile" } }
+files["Modules/**/*.lua"] = { not_globals = { "io", "os", "package", "require", "loadfile", "dofile" } }
 files["UI/**/*.lua"] = { not_globals = { "io", "os", "package", "require", "loadfile", "dofile" } }
 files["Locales/**/*.lua"] = { not_globals = { "io", "os", "package", "require", "loadfile", "dofile" } }

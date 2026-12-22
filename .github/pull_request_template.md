@@ -12,9 +12,9 @@
 
 ## Validation
 
-- [ ] `lua5.1 spec/validate.lua`
-- [ ] `lua5.1 spec/run.lua`
-- [ ] `luacheck Core UI Locales spec`
+- [ ] `lua5.1 tests/validate.lua`
+- [ ] `lua5.1 tests/run.lua`
+- [ ] `luacheck Core Modules UI Locales tests`
 - [ ] Tested in World of Warcraft: Forever (Interface 16001), or noted below why not
 
 ### In-game test notes

@@ -20,14 +20,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y lua5.1 lua-check
       - name: Check manifest, architecture, and Lua syntax
-        run: lua5.1 spec/validate.lua
+        run: lua5.1 tests/validate.lua
       - name: Lint
-        run: luacheck Core UI Locales spec
+        run: luacheck Core Modules UI Locales tests
       - name: Run regression tests
-        run: lua5.1 spec/run.lua
+        run: lua5.1 tests/run.lua
       - name: Test release packaging
         shell: pwsh
-        run: ./spec/package.ps1
+        run: ./tests/package.ps1
       - name: Build release archive
         shell: pwsh
         run: ./scripts/Package.ps1

@@ -3,9 +3,10 @@
 local io, loadfile = io, loadfile
 local expected = {
     "Locales/enUS.lua", "Locales/deDE.lua", "Core/Constants.lua", "Core/Utils.lua",
-    "Core/Init.lua", "Core/Compatibility.lua", "Core/Database.lua", "Core/ZoneTracking.lua",
-    "Core/XPTracking.lua", "Core/GoldTracking.lua",
-    "Core/PlayedTime.lua", "Core/RHToolsIntegration.lua", "Core/Events.lua", "Core/Feedback.lua", "Core/SlashCommands.lua",
+    "Core/Init.lua", "Core/Compatibility.lua", "Core/Database.lua", "Modules/Zones/ZoneTracking.lua",
+    "Modules/XP/XPTracking.lua", "Modules/Gold/GoldTracking.lua",
+    "Modules/Sessions/PlayedTime.lua", "Core/RHToolsIntegration.lua", "Core/Events.lua", "Core/Feedback.lua",
+    "Modules/Commands/SlashCommands.lua",
     "UI/Widgets.lua", "UI/MinimapButton.lua", "UI/Settings.lua", "UI/GoldFrame.lua", "UI/XPFrame.lua",
     "UI/FeedbackDialog.lua",
 }
@@ -27,6 +28,7 @@ for line in io.lines("XPGoldTracker.toc") do
 end
 assert(metadata.Interface == "16001", "Target must remain Forever Interface 16001")
 assert(metadata.Title == "XPGoldTracker" and metadata["Title-deDE"] == "XPGoldTracker", "Incorrect addon title")
+assert(metadata.SavedVariables == "XPGoldTrackerDB", "Account data scope changed")
 assert(metadata.SavedVariablesPerCharacter == "XPGoldDB", "Character data scope changed")
 assert(metadata.OptionalDeps == "Auctionator, TradeSkillMaster, RHToolsCore", "Optional addon dependencies missing")
 assert(metadata["X-Curse-Project-ID"] ~= "999999", "Remove the placeholder project ID")
@@ -45,13 +47,15 @@ for index, path in ipairs(files) do
     assert(not text:find("%f[%w_]_G%f[^%w_]"), "Global-table access in runtime code: " .. path)
     assert(not text:find("[^%w_]print%s*%("), "Raw chat print in: " .. path)
     assert(not text:find("CombatLogGetCurrentEventInfo", 1, true), "Retired combat log in: " .. path)
-    if path:match("^Core/") then assert(not text:find("ns.UI", 1, true), "Core/UI coupling: " .. path) end
+    if path:match("^Core/") or path:match("^Modules/") then
+        assert(not text:find("ns.UI", 1, true), "Core/UI coupling: " .. path)
+    end
     if path:match("^UI/") then
         assert(not text:find("RegisterEvent", 1, true), "Game event registration in UI: " .. path)
         assert(not text:find("XPGoldDB", 1, true), "Raw SavedVariables in UI: " .. path)
     end
 end
-for _, path in ipairs({ "spec/run.lua", "spec/support/wow.lua", "spec/validate.lua" }) do
+for _, path in ipairs({ "tests/run.lua", "tests/support/wow.lua", "tests/validate.lua" }) do
     assert(not seen[path], "Tests must not be loaded in WoW")
     assert(loadfile(path))
 end

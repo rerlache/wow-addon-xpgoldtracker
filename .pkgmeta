@@ -14,4 +14,4 @@ ignore:
   - dist
   - Helpers
   - scripts
-  - spec
+  - tests

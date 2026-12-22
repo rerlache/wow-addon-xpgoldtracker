@@ -61,13 +61,13 @@ jobs:
 
       - name: Validate and test
         run: |
-          lua5.1 spec/validate.lua
-          lua5.1 spec/run.lua
-          luacheck Core UI Locales spec
+          lua5.1 tests/validate.lua
+          lua5.1 tests/run.lua
+          luacheck Core Modules UI Locales tests
 
       - name: Test release packaging
         shell: pwsh
-        run: ./spec/package.ps1
+        run: ./tests/package.ps1
 
       - name: Publish to CurseForge and create GitHub Release
         if: steps.kind.outputs.prerelease == 'false'

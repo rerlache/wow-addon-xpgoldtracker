@@ -14,14 +14,21 @@ Please search [existing issues](https://github.com/rerlache/wow-addon-xpgoldtrac
 
 From the repository root, install or make available Lua 5.1 and Luacheck, then run:
 
-- `lua5.1 spec/validate.lua` — checks the TOC, load order, Lua syntax, namespace, and Core/UI boundaries.
-- `lua5.1 spec/run.lua` — runs the isolated regression suite.
-- `luacheck Core UI Locales spec` — checks Lua style and diagnostics.
-- `pwsh -File spec/package.ps1` — checks stable and pre-release archives and rejects invalid tags.
+- `lua5.1 tests/validate.lua` — checks the TOC, load order, Lua syntax, namespace, and Core/UI boundaries.
+- `lua5.1 tests/run.lua` — runs the isolated regression suite.
+- `luacheck Core Modules UI Locales tests` — checks Lua style and diagnostics.
+- `pwsh -File tests/package.ps1` — checks stable and pre-release archives and rejects invalid tags.
 
 The tests do not replace an in-game test in Forever. If you cannot test in game, say so in the pull request.
 
-Runtime files follow [XPGoldTracker.toc](XPGoldTracker.toc): locale tables, constants/utilities/bootstrap, remaining Core modules, then UI. Core owns data and game events; UI receives internal callbacks and uses public Core mutators. The isolated tests exercise cold startup, migrations, API failures/secrets, event fallback, sessions, resets, level-ups, mob XP estimates, rested XP, loot-quality values, settings, minimap behavior, and lazy UI.
+## Project structure
+
+- `Core/`: namespace, constants, compatibility wrappers, persistence, events, feedback, and the optional RHToolsCore adapter.
+- `Modules/XP/`, `Modules/Gold/`, `Modules/Sessions/`, `Modules/Zones/`, and `Modules/Commands/`: tracking, played-time clocks, zones, and slash commands.
+- `UI/` and `Locales/`: presentation and translations. `Media/` contains runtime artwork; `Assets/` contains documentation screenshots.
+- `tests/`: simulated WoW regression tests and packaging checks. `scripts/`: release preparation and packaging. `.github/`: workflows and the full guide.
+
+Runtime load order is defined by [XPGoldTracker.toc](XPGoldTracker.toc), not by directory: locales and bootstrap/database load first, followed by zone, XP, gold and played-time modules, integration, events, feedback, commands, and UI. In particular, gold extends the XP-created tracking namespace, and events dispatch to the tracking and session modules. Core and modules own data and game events; UI receives callbacks and uses public Core mutators. The isolated tests exercise cold startup, migrations, API failures/secrets, event fallback, sessions, resets, level-ups, mob XP estimates, rested XP, loot-quality values, settings, minimap behavior, and lazy UI.
 
 VS Code recommendations are in [.vscode/extensions.json](.vscode/extensions.json). The WoW API extension automatically resolves its installed annotation path, including version changes; do not copy another machine's extension path. Its Lua environment deliberately omits standalone file APIs; the test harness isolates those APIs explicitly. Existing personal terminal settings are not required to run tests or CI.
 
