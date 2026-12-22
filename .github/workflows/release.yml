@@ -6,121 +6,112 @@ on:
       - 'v*'
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
 
 jobs:
-  build-and-release:
-    runs-on: ubuntu-latest
+  validate:
+    uses: ./.github/workflows/validate.yml
+    permissions:
+      contents: read
 
+  release:
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      # actions/checkout rewrites the pushed tag as a lightweight ref (actions/checkout#290); restore the annotated tag.
-      - name: Fetch annotated tag
-        shell: bash
+      - name: Restore annotated tag
         run: git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
 
-      # Stable vX.Y.Z tags publish to CurseForge; -alpha/-beta/-rc tags only create a GitHub pre-release.
-      - name: Classify release tag
-        id: kind
+      - name: Validate release metadata
+        id: release
+        shell: pwsh
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          if ($tag -cmatch '^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$') {
+            $prerelease = $false
+          } elseif ($tag -cmatch '^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-(alpha|beta|rc)\.(0|[1-9]\d*)$') {
+            $prerelease = $true
+          } else {
+            throw "Unsupported tag: $tag"
+          }
+          $objectType = git cat-file -t "refs/tags/$tag"
+          if ($LASTEXITCODE -ne 0 -or $objectType -cne 'tag') {
+            throw 'Release tags must be annotated.'
+          }
+          $tagCommit = git rev-parse "refs/tags/$tag^{}"
+          if ($LASTEXITCODE -ne 0 -or $tagCommit -cne (git rev-parse HEAD)) {
+            throw 'The fetched tag does not point to the checked-out commit.'
+          }
+          ./scripts/PrepareRelease.ps1 -Tag $tag -AllowPrerelease:$prerelease
+          if (-not $prerelease -and [string]::IsNullOrWhiteSpace($env:CF_API_TOKEN)) {
+            throw 'The CF_API_TOKEN secret is required for stable releases.'
+          }
+          "prerelease=$($prerelease.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+
+      - name: Build stable package without uploading
+        if: steps.release.outputs.prerelease == 'false'
+        uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
+        with:
+          args: -d -g forever
+
+      - name: Validate stable package
+        if: steps.release.outputs.prerelease == 'false'
+        id: stable
+        shell: pwsh
+        run: |
+          $archives = @(Get-ChildItem .release -Filter '*.zip' -File)
+          if ($archives.Count -ne 1) { throw 'Expected exactly one packager archive.' }
+          ./tests/package.ps1 -ArchivePath $archives[0].FullName
+          "archive=$($archives[0].FullName)" >> $env:GITHUB_OUTPUT
+
+      - name: Build pre-release package
+        if: steps.release.outputs.prerelease == 'true'
+        id: preview
+        shell: pwsh
+        run: |
+          $archive = ./scripts/Package.ps1 -PrereleaseTag $env:GITHUB_REF_NAME
+          ./tests/package.ps1 -ArchivePath $archive -ExpectedVersion $env:GITHUB_REF_NAME.Substring(1)
+          "archive=$archive" >> $env:GITHUB_OUTPUT
+
+      - name: Reserve release without overwriting an existing release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          STABLE_ARCHIVE: ${{ steps.stable.outputs.archive }}
+          PREVIEW_ARCHIVE: ${{ steps.preview.outputs.archive }}
+          PRERELEASE: ${{ steps.release.outputs.prerelease }}
         shell: bash
         run: |
-          if [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "prerelease=false" >> "$GITHUB_OUTPUT"
-          elif [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-(alpha|beta|rc)(\.[0-9]+)?$ ]]; then
-            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          if [[ "$PRERELEASE" == true ]]; then
+            archive="$PREVIEW_ARCHIVE"
+            extra=(--prerelease)
           else
-            echo "::error::Unsupported release tag '$GITHUB_REF_NAME'. Use vX.Y.Z or vX.Y.Z-alpha|beta|rc[.N]."
-            exit 1
+            archive="$STABLE_ARCHIVE"
+            extra=()
           fi
+          gh release create "$GITHUB_REF_NAME" "$archive" --draft --verify-tag \
+            --title "XPGoldTracker ${GITHUB_REF_NAME#v}" --notes-file .release-notes.md "${extra[@]}"
 
-      - name: Validate release metadata and CurseForge configuration
-        shell: pwsh
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          PRERELEASE: ${{ steps.kind.outputs.prerelease }}
-        run: |
-          $prerelease = $env:PRERELEASE -eq 'true'
-          ./scripts/PrepareRelease.ps1 -Tag $env:RELEASE_TAG -AllowPrerelease:$prerelease
-          $tagObjectType = git cat-file -t "refs/tags/$env:RELEASE_TAG"
-          if ($LASTEXITCODE -ne 0 -or $tagObjectType.Trim() -ne 'tag') {
-              throw 'Use an annotated Git tag (git tag -a) for releases.'
-          }
-          if (-not $prerelease -and [string]::IsNullOrWhiteSpace($env:CF_API_TOKEN)) {
-              throw 'Set the CF_API_TOKEN Actions secret before publishing a release.'
-          }
-
-      - name: Install Lua 5.1 and Luacheck
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y lua5.1 lua-check
-
-      - name: Validate and test
-        run: |
-          lua5.1 tests/validate.lua
-          lua5.1 tests/run.lua
-          luacheck Core Modules UI Locales tests
-
-      - name: Test release packaging
-        shell: pwsh
-        run: ./tests/package.ps1
-
-      - name: Publish to CurseForge and create GitHub Release
-        if: steps.kind.outputs.prerelease == 'false'
-        uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # BigWigs Packager v2.7.0
+      - name: Publish stable package to CurseForge
+        if: steps.release.outputs.prerelease == 'false'
+        uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
         with:
-          args: -g forever
+          args: -c -o -g forever
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          GH_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build pre-release archive
-        if: steps.kind.outputs.prerelease == 'true'
-        id: package
-        shell: pwsh
-        run: |
-          $zip = ./scripts/Package.ps1 -PrereleaseTag $env:GITHUB_REF_NAME
-          "archive=$zip" >> $env:GITHUB_OUTPUT
-
-      - name: Create GitHub pre-release
-        if: steps.kind.outputs.prerelease == 'true'
+      - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ARCHIVE: ${{ steps.package.outputs.archive }}
-        run: |
-          gh release create "$GITHUB_REF_NAME" "$ARCHIVE" \
-            --verify-tag --prerelease \
-            --title "XPGoldTracker ${GITHUB_REF_NAME#v}" \
-            --notes-file .release-notes.md
-
-      # After a successful stable release, delete its superseded pre-releases and their tags
-      # (e.g. v1.1.0-alpha.1, v1.1.0-rc.2). Cleanup problems are reported as warnings only.
-      - name: Remove superseded pre-releases
-        if: steps.kind.outputs.prerelease == 'false'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: bash {0}
-        run: |
-          pattern="^${GITHUB_REF_NAME//./\\.}-(alpha|beta|rc)(\.(0|[1-9][0-9]*))?$"
-          if ! tags=$(gh release list --limit 1000 --json tagName,isPrerelease \
-              --jq '.[] | select(.isPrerelease) | .tagName'); then
-            echo "::warning::Could not list releases; superseded pre-releases were not removed."
-            exit 0
-          fi
-          removed=0
-          while IFS= read -r tag; do
-            [[ -n "$tag" && "$tag" =~ $pattern ]] || continue
-            if gh release delete "$tag" --yes --cleanup-tag; then
-              echo "Deleted superseded pre-release $tag"
-              removed=$((removed + 1))
-            else
-              echo "::warning::Could not delete pre-release $tag; remove it manually."
-            fi
-          done <<< "$tags"
-          echo "Removed $removed superseded pre-release(s) for $GITHUB_REF_NAME."
-          exit 0
+        run: gh release edit "$GITHUB_REF_NAME" --draft=false

@@ -3,9 +3,9 @@ name: Validate and package
 on:
   push:
     branches:
-      - '**'
+      - main
   pull_request:
-  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -20,19 +20,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y lua5.1 lua-check
       - name: Check manifest, architecture, and Lua syntax
-        run: lua5.1 tests/validate.lua
+        run: |
+          find Core Modules UI Locales tests -name '*.lua' -print0 | xargs -0 -n1 luac5.1 -p
+          lua5.1 tests/validate.lua
       - name: Lint
         run: luacheck Core Modules UI Locales tests
       - name: Run regression tests
         run: lua5.1 tests/run.lua
       - name: Test release packaging
         shell: pwsh
-        run: ./tests/package.ps1
-      - name: Build release archive
-        shell: pwsh
-        run: ./scripts/Package.ps1
-      - uses: actions/upload-artifact@v4
-        with:
-          name: XPGoldTracker
-          path: dist/*.zip
-          if-no-files-found: error
+        run: |
+          ./tests/package.ps1
+          ./tests/release.ps1

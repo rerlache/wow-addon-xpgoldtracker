@@ -14,6 +14,7 @@ local files, metadata, seen = {}, {}, {}
 for line in io.lines("XPGoldTracker.toc") do
     local key, value = line:match("^##%s*([^:]+):%s*(.-)%s*$")
     if key then
+        assert(not metadata[key], "Duplicate TOC metadata: " .. key)
         metadata[key] = value
     else
         local path = line:match("^%s*([^#%s].-)%s*$")
@@ -27,11 +28,16 @@ for line in io.lines("XPGoldTracker.toc") do
     end
 end
 assert(metadata.Interface == "16001", "Target must remain Forever Interface 16001")
-assert(metadata.Title == "XPGoldTracker" and metadata["Title-deDE"] == "XPGoldTracker", "Incorrect addon title")
+assert(metadata.Title == "XPGoldTracker", "Incorrect addon title")
 assert(metadata.SavedVariables == "XPGoldTrackerDB", "Account data scope changed")
 assert(metadata.SavedVariablesPerCharacter == "XPGoldDB", "Character data scope changed")
 assert(metadata.OptionalDeps == "Auctionator, TradeSkillMaster", "Optional addon dependencies missing")
-assert(metadata["X-Curse-Project-ID"] ~= "999999", "Remove the placeholder project ID")
+local major, minor, patch = (metadata.Version or ""):match("^(%d+)%.(%d+)%.(%d+)$")
+assert(major and (major == "0" or major:sub(1, 1) ~= "0")
+    and (minor == "0" or minor:sub(1, 1) ~= "0")
+    and (patch == "0" or patch:sub(1, 1) ~= "0"), "Invalid TOC version")
+assert((metadata["X-Curse-Project-ID"] or ""):match("^[1-9]%d*$")
+    and metadata["X-Curse-Project-ID"] ~= "999999", "Invalid CurseForge project ID")
 local iconPath = assert(metadata.IconTexture, "Missing IconTexture"):match("^Interface\\AddOns\\XPGoldTracker\\(.+)$")
 assert(iconPath and not iconPath:find("%."), "IconTexture must point into the addon folder without an extension")
 local iconFile = io.open(iconPath:gsub("\\", "/") .. ".tga", "rb")

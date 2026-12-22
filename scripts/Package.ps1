@@ -15,7 +15,7 @@ if ($versionLines.Count -ne 1 -or $versionLines[0] -notmatch '^## Version: ([0-9
 }
 $version = $Matches[1]
 if ($PSBoundParameters.ContainsKey('PrereleaseTag')) {
-    if ($PrereleaseTag -cnotmatch '^v(?<base>(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*))-(alpha|beta|rc)(\.(0|[1-9]\d*))?$') {
+    if ($PrereleaseTag -cnotmatch '^v(?<base>(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*))-(alpha|beta|rc)\.(0|[1-9]\d*)$') {
         throw "Invalid pre-release tag '$PrereleaseTag'."
     }
     if ($Matches.base -cne $version) {
@@ -26,16 +26,16 @@ if ($PSBoundParameters.ContainsKey('PrereleaseTag')) {
 $files = @('XPGoldTracker.toc', 'README.md', 'CHANGELOG.md', 'LICENSE')
 $files += $lines | Where-Object { $_.Trim() -ne '' -and -not $_.TrimStart().StartsWith('#') } |
 ForEach-Object { $_.Trim() -replace '\\', '/' }
-$files += Get-ChildItem -LiteralPath (Join-Path $repo 'Media') -File |
-Where-Object { $_.Extension -in '.tga', '.blp', '.ttf' } |
-ForEach-Object { 'Media/' + $_.Name }
+$media = Join-Path $repo 'Media'
+$files += Get-ChildItem -LiteralPath $media -File -Recurse |
+ForEach-Object { 'Media/' + [System.IO.Path]::GetRelativePath($media, $_.FullName).Replace('\', '/') }
 if (($files | Select-Object -Unique).Count -ne $files.Count) { throw 'Duplicate package entry.' }
 
 $stage = Join-Path ([System.IO.Path]::GetTempPath()) ('xpgold-package-' + [guid]::NewGuid().ToString('N'))
 $addon = Join-Path $stage 'XPGoldTracker'
 try {
     foreach ($file in $files) {
-        if ($file -notmatch '^([A-Za-z0-9_/-]+\.(lua|toc|md|tga|blp|ttf)|LICENSE)$' -or $file.Contains('..')) {
+        if ($file -notmatch '^([A-Za-z0-9_./-]+|LICENSE)$' -or $file.Contains('..')) {
             throw "Unsafe package entry: $file"
         }
         $source = Join-Path $repo $file

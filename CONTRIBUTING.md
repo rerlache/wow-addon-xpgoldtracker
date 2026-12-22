@@ -18,6 +18,7 @@ From the repository root, install or make available Lua 5.1 and Luacheck, then r
 - `lua5.1 tests/run.lua` — runs the isolated regression suite.
 - `luacheck Core Modules UI Locales tests` — checks Lua style and diagnostics.
 - `pwsh -File tests/package.ps1` — checks stable and pre-release archives and rejects invalid tags.
+- `pwsh -File tests/release.ps1` — checks tag, changelog, and CurseForge metadata validation.
 
 The tests do not replace an in-game test in Forever. If you cannot test in game, say so in the pull request.
 
@@ -83,15 +84,15 @@ Server-side snapshot history begins with uploads; neither earlier sessions nor z
 
 ## Release notes
 
-Normal changes are summarized under the next version in `CHANGELOG.md`. Releases are made from an annotated stable `vMAJOR.MINOR.PATCH` tag that matches the TOC version and top changelog entry. Do not push a release tag unless the Forever in-game smoke test has been completed and the repository's CurseForge `CF_API_TOKEN` secret is configured.
+Keep pending changes under `## Unreleased` in `CHANGELOG.md`. Before tagging, create a nonempty section named for the exact release version, for example `## 2.2.0` or `## 2.2.0-beta.1`, containing that release's own notes. `Unreleased` may remain above it. Set the TOC version to the stable base version and use an annotated tag.
 
-The release workflow rejects lightweight tags and unsupported tag formats, extracts the matching changelog notes, and runs all tests before publishing to GitHub and CurseForge for World of Warcraft: Forever. Set `X-Curse-Project-ID` in the TOC; the CurseForge project must exist and be approved. The ordinary validation workflow runs on branch pushes, pull requests, and manual dispatch—not tag pushes—so release checks are not duplicated.
+Pushes to `main` and pull requests validate without publishing. Tag pushes run the same validation once, then release only if it passes. A stable tag `vMAJOR.MINOR.PATCH` must match the TOC and requires the `CF_API_TOKEN` Actions secret and a positive `X-Curse-Project-ID` in the TOC. The CurseForge project must exist and be approved. BigWigs Packager v2.7.0 recognizes Forever and Interface 16001; the workflow checks its ZIP before uploading with `-g forever`. The token is not needed for pre-releases. Complete the Forever smoke test before pushing a tag.
+
+The workflow first reserves a new GitHub draft, uploads stable builds to CurseForge, then publishes the draft. It never replaces an existing release or deletes older releases or tags. If an upload or publication fails, the draft may remain: inspect both GitHub and CurseForge before manually resolving it, so a retry does not upload a duplicate. GitHub and CurseForge publication are not an atomic transaction.
 
 ### Pre-releases
 
-Annotated `vMAJOR.MINOR.PATCH-alpha`, `-beta`, or `-rc` tags (optionally numbered, for example `v2.0.0-rc.2`) run the same validation and tests but only create a GitHub pre-release with the `XPGoldTracker-<version>-<suffix>.zip` archive. They never upload to CurseForge and do not require `CF_API_TOKEN`. The base version must still match the source TOC `## Version` (which stays `MAJOR.MINOR.PATCH`) and the top changelog entry. Only the TOC inside the pre-release archive contains the full version suffix. To build that archive locally, use `pwsh -File scripts/Package.ps1 -PrereleaseTag v2.0.0-alpha.1`, replacing the tag with one matching the source TOC.
-
-After a stable `vMAJOR.MINOR.PATCH` release has been published successfully, the workflow deletes that version's pre-releases and their tags (for example `v2.0.0-alpha.1` and `v2.0.0-rc.2` when `v2.0.0` is released). Other versions are untouched. Cleanup problems only produce warnings and never fail the release; run `git fetch --prune --prune-tags` to remove the deleted tags locally.
+Annotated `vMAJOR.MINOR.PATCH-alpha.N`, `-beta.N`, and `-rc.N` tags create GitHub pre-releases only. Their base version must match the source TOC, and their full version must have its own changelog section. Only the packaged TOC contains the full pre-release version. To build locally without creating a tag, use `pwsh -File scripts/Package.ps1 -PrereleaseTag v2.0.0-alpha.1`, replacing the base version with the source TOC version.
 
 ```powershell
 git tag -a v2.0.0-alpha.1 -m "2.0.0 alpha 1"
