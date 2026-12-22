@@ -163,14 +163,20 @@ local function configureInteractionEvents()
     end
 end
 
-local function addonLoaded(loadedName)
-    if loadedName == "RHToolsCore" then
-        C_Timer.After(0, ns.RHToolsIntegration.TryRegister)
+initialize = function()
+    if ns.Database.IsReady() then return end
+    local ok, reason = ns.Database.Initialize()
+    if not ok then
+        if reason == "waiting" and not initializationTicker then
+            ns:WarnOnce("CHARACTER_GUID_WAIT")
+            initializationTicker = C_Timer.NewTicker(5, initialize)
+        elseif reason ~= "waiting" and initializationTicker then
+            initializationTicker:Cancel()
+            initializationTicker = nil
+        end
         return
     end
-    if loadedName ~= addonName then return end
-    if not ns.Database.Initialize() then return end
-    Events.Register("PLAYER_ENTERING_WORLD", enterWorld)
+    if initializationTicker then initializationTicker:Cancel(); initializationTicker = nil end
     Events.Register("PLAYER_REGEN_ENABLED", safeUI)
     Events.Register("PLAYER_LOGOUT", logout)
     Events.Register("ZONE_CHANGED_NEW_AREA", zoneChanged)
@@ -191,8 +197,11 @@ local function addonLoaded(loadedName)
 end
 
 local function addonLoaded(loadedName)
+    if loadedName == "RHToolsCore" then
+        C_Timer.After(0, ns.RHToolsIntegration.TryRegister)
+        return
+    end
     if loadedName ~= addonName then return end
-    Events.Unregister("ADDON_LOADED")
     Events.Register("PLAYER_ENTERING_WORLD", enterWorld)
     initialize()
 end

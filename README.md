@@ -19,7 +19,7 @@ Full guide with screenshots: https://github.com/rerlache/wow-addon-xpgoldtracker
 
 Extract the archive into `Interface/AddOns` of your Forever client. The folder must be named `XPGoldTracker` and contain `XPGoldTracker.toc` directly.
 
-RHToolsCore is optional; XPGoldTracker works independently. Its adapter requires a working RHToolsCore registration API. RHToolsCore 1.0.0's shipped `API.lua` replaces that API with empty stubs, so its maintainer must fix that release before integration can work.
+RHToolsCore is optional; XPGoldTracker works independently. Its adapter requires a compatible, loadable RHToolsCore registration API. The inspected RHToolsCore 1.0.0 source still has a Lua 5.1 syntax error in `Validation.lua` and drops adapter error details; its maintainer needs to fix these issues.
 
 Upgrading from **XPGoldGained**? Your saved data is not transferred automatically. See "Upgrading from XPGoldGained" in the full guide before you start the game.
 
