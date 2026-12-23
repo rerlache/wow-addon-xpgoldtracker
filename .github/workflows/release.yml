@@ -1,4 +1,4 @@
-name: Release XPGoldTracker
+name: Release
 
 on:
   push:
@@ -18,7 +18,7 @@ jobs:
     permissions:
       contents: read
 
-  release:
+  publish:
     needs: validate
     runs-on: ubuntu-latest
     permissions:
@@ -27,15 +27,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
       - name: Restore annotated tag
-        run: git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
-
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
+          test "$(git cat-file -t "refs/tags/$GITHUB_REF_NAME")" = tag
+          test "$(git rev-parse "refs/tags/$GITHUB_REF_NAME^{}")" = "$(git rev-parse HEAD)"
       - name: Validate release metadata
         id: release
         shell: pwsh
-        env:
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         run: |
           $tag = $env:GITHUB_REF_NAME
           if ($tag -cmatch '^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$') {
@@ -45,26 +46,27 @@ jobs:
           } else {
             throw "Unsupported tag: $tag"
           }
-          $objectType = git cat-file -t "refs/tags/$tag"
-          if ($LASTEXITCODE -ne 0 -or $objectType -cne 'tag') {
-            throw 'Release tags must be annotated.'
-          }
-          $tagCommit = git rev-parse "refs/tags/$tag^{}"
-          if ($LASTEXITCODE -ne 0 -or $tagCommit -cne (git rev-parse HEAD)) {
-            throw 'The fetched tag does not point to the checked-out commit.'
-          }
           ./scripts/PrepareRelease.ps1 -Tag $tag -AllowPrerelease:$prerelease
-          if (-not $prerelease -and [string]::IsNullOrWhiteSpace($env:CF_API_TOKEN)) {
-            throw 'The CF_API_TOKEN secret is required for stable releases.'
-          }
           "prerelease=$($prerelease.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
-
+      - name: Detect CurseForge project in TOC
+        id: curse
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! -f XPGoldTracker.toc ]]; then echo '::error::Missing XPGoldTracker.toc'; exit 1; fi
+          mapfile -t ids < <(grep -iE '^##[[:space:]]*X-Curse-Project-ID[[:space:]]*:' XPGoldTracker.toc || true)
+          if (( ${#ids[@]} == 0 )); then
+            echo 'enabled=false' >> "$GITHUB_OUTPUT"
+          elif (( ${#ids[@]} == 1 )) && [[ "${ids[0]%$'\r'}" =~ ^##[[:space:]]*X-Curse-Project-ID[[:space:]]*:[[:space:]]*[1-9][0-9]*[[:space:]]*$ ]]; then
+            echo 'enabled=true' >> "$GITHUB_OUTPUT"
+          else
+            echo '::error::Invalid or duplicate X-Curse-Project-ID in TOC'; exit 1
+          fi
       - name: Build stable package without uploading
         if: steps.release.outputs.prerelease == 'false'
         uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
         with:
           args: -d -g forever
-
       - name: Validate stable package
         if: steps.release.outputs.prerelease == 'false'
         id: stable
@@ -74,8 +76,7 @@ jobs:
           if ($archives.Count -ne 1) { throw 'Expected exactly one packager archive.' }
           ./tests/package.ps1 -ArchivePath $archives[0].FullName
           "archive=$($archives[0].FullName)" >> $env:GITHUB_OUTPUT
-
-      - name: Build pre-release package
+      - name: Build and validate prerelease package
         if: steps.release.outputs.prerelease == 'true'
         id: preview
         shell: pwsh
@@ -83,14 +84,23 @@ jobs:
           $archive = ./scripts/Package.ps1 -PrereleaseTag $env:GITHUB_REF_NAME
           ./tests/package.ps1 -ArchivePath $archive -ExpectedVersion $env:GITHUB_REF_NAME.Substring(1)
           "archive=$archive" >> $env:GITHUB_OUTPUT
-
-      - name: Reserve release without overwriting an existing release
+      - name: Reject existing release
+        shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if result=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$GITHUB_REF_NAME" 2>&1); then
+            echo '::error::A release for this tag already exists.'; exit 1
+          elif [[ "$result" != *'HTTP 404'* ]]; then
+            echo '::error::Could not determine whether the release exists.'; exit 1
+          fi
+      - name: Create GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
           STABLE_ARCHIVE: ${{ steps.stable.outputs.archive }}
           PREVIEW_ARCHIVE: ${{ steps.preview.outputs.archive }}
           PRERELEASE: ${{ steps.release.outputs.prerelease }}
-        shell: bash
         run: |
           set -euo pipefail
           if [[ "$PRERELEASE" == true ]]; then
@@ -100,18 +110,19 @@ jobs:
             archive="$STABLE_ARCHIVE"
             extra=()
           fi
-          gh release create "$GITHUB_REF_NAME" "$archive" --draft --verify-tag \
+          gh release create "$GITHUB_REF_NAME" "$archive" --verify-tag \
             --title "XPGoldTracker ${GITHUB_REF_NAME#v}" --notes-file .release-notes.md "${extra[@]}"
-
+      - name: Require CurseForge token when configured
+        if: steps.release.outputs.prerelease == 'false' && steps.curse.outputs.enabled == 'true'
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        shell: bash
+        run: |
+          if [[ -z "$CF_API_TOKEN" ]]; then echo '::error::CF_API_TOKEN required for configured CurseForge project'; exit 1; fi
       - name: Publish stable package to CurseForge
-        if: steps.release.outputs.prerelease == 'false'
+        if: steps.release.outputs.prerelease == 'false' && steps.curse.outputs.enabled == 'true'
         uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
         with:
           args: -c -o -g forever
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-
-      - name: Publish GitHub release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release edit "$GITHUB_REF_NAME" --draft=false
