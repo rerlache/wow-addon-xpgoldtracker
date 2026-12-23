@@ -1,0 +1,39 @@
+name: Cleanup superseded prereleases
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: prerelease-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Remove prereleases superseded by latest stable release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          releases=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName,isPrerelease,isDraft)
+          stable=$(jq -r '.[] | select(.isPrerelease == false and .isDraft == false) | .tagName | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))' <<< "$releases" | sort -V | tail -n 1)
+          if [[ -z "$stable" ]]; then echo 'No stable release; keeping prereleases.'; exit 0; fi
+          echo "Latest stable release: $stable"
+          while IFS= read -r tag; do
+            [[ -n "$tag" ]] || continue
+            if [[ "$tag" =~ ^(v[0-9]+\.[0-9]+\.[0-9]+)-(alpha|beta|rc)\.[0-9]+$ ]]; then
+              base="${BASH_REMATCH[1]}"
+              first=$(printf '%s\n%s\n' "$base" "$stable" | sort -V | head -n 1)
+              if [[ "$first" == "$base" ]]; then
+                echo "Removing superseded prerelease $tag"
+                gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
+              fi
+            fi
+          done < <(jq -r '.[] | select(.isPrerelease == true and .isDraft == false) | .tagName' <<< "$releases")
